@@ -22,6 +22,7 @@ const CLOUD = {
 };
 
 const BYOK_STORE_KEY = 'echo_byok_v1';
+const OWNER_BUDGET_NOTE = "The daily allowance runs on the site owner's own API keys—and the site owner is pretty broke. Please bring your own DeepSeek / Bailian API key below if you use this site regularly (free on Echo, no daily limits).";
 
 function byokLoad() {
   try {
@@ -431,6 +432,7 @@ async function openUpgradeModal(reason = '') {
         h('button', { class: 'btn ghost icon-btn', 'aria-label': 'Close', onclick: closeUpgradeModal }, ic('x'))),
       reason ? h('p', { class: 'notice', text: reason }) : null,
       quotaMetersView(CLOUD.quota),
+      h('p', { class: 'notice', text: OWNER_BUDGET_NOTE }),
       planCardsView(paint),
       byokCardView(paint, { compact: true }),
       h('div', { class: 'row' },
@@ -513,6 +515,7 @@ async function renderCloudSettings(root, status) {
   frag.push(h('div', { class: 'prov' },
     h('h3', { text: 'Plan & daily allowance (' + (q?.day || today()) + ')' }),
     quotaMetersView(q),
+    h('p', { class: 'notice', text: OWNER_BUDGET_NOTE }),
     h('p', { class: 'hint', text: 'Resets daily at 00:00 Beijing time. Cached word cards and TTS audio do not count against your allowance.' }),
     planCardsView(() => renderSettings())));
 
