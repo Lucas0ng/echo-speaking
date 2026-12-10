@@ -188,8 +188,8 @@ function renderAccountChip() {
   const u = CLOUD.user;
   const q = CLOUD.quota;
   const own = byokActive();
-  const pillLabel = own.deepseek ? 'Own key' : u.plan === 'pro' ? 'Pro' : u.plan === 'credits' ? '¥' + u.credits_yuan.toFixed(2) : u.is_guest ? 'Guest' : 'Free';
-  const pillClass = (own.deepseek || u.plan === 'pro') ? 'good' : u.is_guest ? 'lamp' : '';
+  const pillLabel = u.plan === 'owner' ? 'Owner' : own.deepseek ? 'Own key' : u.plan === 'pro' ? 'Pro' : u.plan === 'credits' ? '¥' + u.credits_yuan.toFixed(2) : u.is_guest ? 'Guest' : 'Free';
+  const pillClass = (own.deepseek || u.plan === 'pro' || u.plan === 'owner') ? 'good' : u.is_guest ? 'lamp' : '';
   const leftAi = q ? Math.max(0, (q.limits.ai || 0) - (q.used.ai || 0)) : null;
   const leftStt = q ? Math.max(0, (q.limits.stt || 0) - (q.used.stt || 0)) : null;
   const metaText = own.deepseek ? 'Using your own DeepSeek key' : leftAi != null ? leftAi + ' AI · ' + leftStt + ' mic left today' : null;
@@ -215,12 +215,13 @@ function quotaMetersView(quota) {
     ['AI pronunciation reviews', quota.used.audio_ai, quota.limits.audio_ai],
   ];
   return h('div', { class: 'quota-grid' }, rows.map(([label, used, lim]) => {
-    const pct = lim ? Math.min(100, Math.round((used / lim) * 100)) : 0;
-    const warn = lim && used >= lim;
+    const unlimited = lim < 0;
+    const pct = lim > 0 ? Math.min(100, Math.round((used / lim) * 100)) : 0;
+    const warn = !unlimited && lim && used >= lim;
     return h('div', { class: 'quota-item' },
       h('div', { class: 'row' },
         h('span', { class: 'grow small', text: label }),
-        h('span', { class: 'mono small ' + (warn ? 'err' : 'muted'), text: used + ' / ' + lim })),
+        h('span', { class: 'mono small ' + (warn ? 'err' : 'muted'), text: unlimited ? used + ' · no limit' : used + ' / ' + lim })),
       h('div', { class: 'progress' }, h('i', { style: 'width:' + pct + '%' + (warn ? ';background:var(--accent)' : '') })));
   }));
 }
@@ -354,7 +355,7 @@ async function renderCloudSettings(root, status) {
     const acctKids = [
       h('div', { class: 'row' },
         h('h3', { class: 'grow', text: 'Account' }),
-        h('span', { class: 'tag ' + (u.plan === 'pro' ? 'good' : u.is_guest ? 'lamp' : ''), text: u.plan_label })),
+        h('span', { class: 'tag ' + (u.plan === 'pro' || u.plan === 'owner' ? 'good' : u.is_guest ? 'lamp' : ''), text: u.plan_label })),
       h('p', {},
         h('b', { text: u.display_name }),
         u.email ? h('span', { class: 'muted', text: ' · ' + u.email }) : h('span', { class: 'muted', text: ' · Guest session (stored on this browser)' })),
@@ -411,7 +412,7 @@ async function renderCloudSettings(root, status) {
   frag.push(h('div', { class: 'prov' },
     h('h3', { text: 'Daily allowance (' + (q?.day || today()) + ')' }),
     quotaMetersView(q),
-    h('p', { class: 'notice', text: OWNER_BUDGET_NOTE }),
+    u?.plan === 'owner' ? h('p', { class: 'hint', text: 'Owner account: runs on the server\'s own API keys with no daily limit, and does not use the shared daily budget.' }) : h('p', { class: 'notice', text: OWNER_BUDGET_NOTE }),
     h('p', { class: 'hint', text: 'Resets daily at 00:00 Beijing time. Cached word cards and TTS audio do not count against your allowance.' })));
 
   // 2b. Bring Your Own API Key (free, browser-only)

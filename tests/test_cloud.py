@@ -467,6 +467,40 @@ class CloudModeTestCase(unittest.TestCase):
         self.assertIn("max-age=", r.headers["strict-transport-security"])
         self.assertIn("microphone=(self)", r.headers["permissions-policy"])
 
+    def test_owner_account_has_no_daily_limit_and_skips_shared_budget(self) -> None:
+        co = self._new_client()
+        uid = co.post("/api/auth/register", json={"email": "owner@example.com", "password": "password123"}).json()["user"]["id"]
+        with accounts._LOCK:
+            con = accounts._con()
+            con.execute("UPDATE users SET role = 'owner' WHERE id = ?", (uid,))
+            con.commit()
+
+        async def pricey_chat(p, msgs, want_json, **kwargs):
+            from backend import ai
+
+            ai.log_usage(p, {"prompt_tokens": 200_000, "completion_tokens": 50_000})
+            return "ok"
+
+        me = co.get("/api/auth/me").json()
+        self.assertEqual(me["user"]["plan"], "owner")
+        self.assertEqual(me["quota"]["limits"]["ai"], -1)
+        with mock.patch("backend.ai.chat_completion", side_effect=pricey_chat), mock.patch.dict(os.environ, {"ECHO_GLOBAL_DAILY_YUAN_CAP": "0.5"}):
+            # Well past the free limit (3 in tests) and past 0.5 yuan of spending
+            for i in range(6):
+                self.assertEqual(co.post("/api/ai/text", json={"prompt": f"owner {i}", "json": False}).status_code, 200)
+            self.assertGreater(accounts.summarize_user_usage(uid)["total"], 0.5)
+        # The owner's spending does not use up the shared budget: with room for just 0.1 yuan
+        # above everyone else's spending (the owner alone spent more than that), a guest still gets through.
+        cg = self._new_client()
+        cg.post("/api/auth/guest")
+        with accounts._LOCK:
+            others = accounts._con().execute(
+                "SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE day = ? AND user_id != ?", (accounts.bj_today(), uid)
+            ).fetchone()[0]
+        cap = str(others / accounts.MICROS_PER_YUAN + 0.1)
+        with mock.patch("backend.ai.chat_completion", side_effect=pricey_chat), mock.patch.dict(os.environ, {"ECHO_GLOBAL_DAILY_YUAN_CAP": cap}):
+            self.assertEqual(cg.post("/api/ai/text", json={"prompt": "guest after owner", "json": False}).status_code, 200)
+
     def test_wrong_redeem_codes_are_rate_limited(self) -> None:
         cu = self._new_client()
         cu.post("/api/auth/guest")

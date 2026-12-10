@@ -74,6 +74,19 @@ PLANS: dict[str, dict] = {
 
 PURCHASABLE_SKUS = ("pro_monthly", "credits_10")
 
+# The site owner's account (users.role = 'owner', set by hand on the server) runs on the server's own
+# API keys with no daily limit (-1), and its spending is left out of the shared daily budget.
+OWNER_ROLE = "owner"
+PLANS["owner"] = {
+    "id": "owner",
+    "name": "Owner",
+    "price_yuan": 0.0,
+    "amount_cents": 0,
+    "period": "daily",
+    "summary": "Site owner: the server's own API keys, no daily limit.",
+    "limits": {"ai": -1, "stt": -1, "tts": -1, "audio_ai": -1, "max_clip_secs": 240},
+}
+
 # A paid upstream call reserves its quota slot and a worst-case cost before it starts, so concurrent
 # requests cannot all pass the same "used so far" count. The real usage row then replaces the estimate.
 RESERVE_COST_YUAN = {"ai": 0.03, "audio_ai": 0.03, "stt": 0.03, "tts": 0.06}
@@ -306,6 +319,8 @@ def check_byok_rate(user_id: str, ip: str = "") -> None:
 
 def _effective_tier(row: sqlite3.Row | dict, now: int | None = None) -> str:
     t = int(time.time()) if now is None else now
+    if row["role"] == OWNER_ROLE:
+        return "owner"
     if row["plan"] == "pro" and int(row["plan_expires_at"] or 0) > t:
         return "pro_monthly"
     if int(row["credits_micros"] or 0) > 0:
@@ -323,7 +338,7 @@ def public_user(row: sqlite3.Row | dict) -> dict:
         "email": row["email"] or "",
         "display_name": row["display_name"],
         "is_guest": bool(row["is_guest"]),
-        "plan": "pro" if pro_active else ("credits" if credits_micros > 0 else ("guest" if row["is_guest"] else "free")),
+        "plan": "owner" if tier == "owner" else "pro" if pro_active else ("credits" if credits_micros > 0 else ("guest" if row["is_guest"] else "free")),
         "tier": tier,
         "plan_label": PLANS[tier]["name"],
         "plan_expires_at": int(row["plan_expires_at"] or 0) if pro_active else 0,
@@ -522,19 +537,20 @@ def check_quota(user_id: str, metric: str) -> dict:
     global_cap_yuan = float(os.environ.get("ECHO_GLOBAL_DAILY_YUAN_CAP") or 0.5)
     with _LOCK:
         con = _con()
-        if global_cap_yuan > 0:
+        row = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+        if not row:
+            raise AppError(401, "Please sign in.")
+        if global_cap_yuan > 0 and row["role"] != OWNER_ROLE:
             global_micros = con.execute(
-                "SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE day = ?",
-                (today,),
+                "SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE day = ? "
+                "AND user_id NOT IN (SELECT id FROM users WHERE role = ?)",
+                (today, OWNER_ROLE),
             ).fetchone()[0]
             if global_micros >= int(global_cap_yuan * MICROS_PER_YUAN):
                 raise AppError(
                     503,
                     "Echo has reached today's shared free budget. Add your own DeepSeek / Bailian API key in Settings to keep practising for free, or try again tomorrow.",
                 )
-        row = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
-        if not row:
-            raise AppError(401, "Please sign in.")
         tier = _effective_tier(row)
         limits = _limits_for_tier(tier)
         limit = int(limits.get(metric, 0))
