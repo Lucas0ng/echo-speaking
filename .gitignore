@@ -1,6 +1,7 @@
 .venv/
 .window-profile/
 config.json
+config.json.*
 data/
 *.log
 __pycache__/

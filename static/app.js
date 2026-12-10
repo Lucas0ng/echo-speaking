@@ -361,7 +361,7 @@ const METRICS = [
 const inCurve = r => r.metrics?.reliable && CURVE_KINDS.includes(r.kind) && !(r.kind === 'r432' && r.meta?.round !== 1) && !r.meta?.warmup;
 function metricsView(m, base, hasText = false) {
   if (!m) return null;
-  if (hasText && !m.words && !m.span && !m.garbled) {
+  if (hasText && !m.span && !m.garbled) {
     return h('p', { class: 'hint', text: 'Recognised with cloud speech-to-text (no word timings, so speed and pauses are not counted).' });
   }
   return h('div', { class: 'metrics' },
@@ -2259,7 +2259,7 @@ async function renderSettings() {
       h('div', { class: 'usage-total' }, h('b', { text: '¥' + U.total.toFixed(2) }), h('span', { class: 'hint', text: U.models.reduce((a, m) => a + m.calls, 0) + ' calls' })),
       U.models.length ? h('div', {}, U.models.map(m => h('div', { class: 'usage-row' },
         h('span', { class: 'grow', text: m.provider + ' · ' + m.model }),
-        h('span', { class: 'hint', text: m.calls + ' calls · input ' + tok(m.in) + ' · output ' + tok(m.out) + ' tokens' }),
+        h('span', { class: 'hint', text: m.calls + (m.calls === 1 ? ' call' : ' calls') + (m.in || m.out ? ' · input ' + tok(m.in) + ' · output ' + tok(m.out) + ' tokens' : '') }),
         h('b', { text: m.unpriced === m.calls ? 'Unknown' : '¥' + m.cost.toFixed(2) })))) : null,
       h('p', { class: 'hint', text: 'An estimate from the official prices. DeepSeek charges double at peak hours (weekdays 9:00–12:00 and 14:00–18:00) and half price at other times. Your provider\'s bill is the real amount. Speech recognition on this computer is free.' })));
   }
