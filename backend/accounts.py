@@ -511,7 +511,7 @@ def quota_snapshot(user_id: str) -> dict:
 def check_quota(user_id: str, metric: str) -> dict:
     """Verify global safety cap and per-user daily allowance before spending upstream API tokens."""
     today = bj_today()
-    global_cap_yuan = float(os.environ.get("ECHO_GLOBAL_DAILY_YUAN_CAP") or 1.5)
+    global_cap_yuan = float(os.environ.get("ECHO_GLOBAL_DAILY_YUAN_CAP") or 0.5)
     with _LOCK:
         con = _con()
         if global_cap_yuan > 0:
