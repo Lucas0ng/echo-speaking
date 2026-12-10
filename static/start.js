@@ -109,7 +109,7 @@ function renderStart(root) {
   const ready = res.levels.written && res.levels.listening && res.levels.spoken;
   reput(root, 
     h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: prev ? 'Your levels' : 'Welcome to Echo' }),
-      h('p', { class: 'intro', text: 'Everything in Echo is in English. Tell us your English scores first, so the words, the dictation and the speaking lessons start at the right level.' })),
+      h('p', { class: 'intro', text: 'Everything in Echo is in English. Tell us your English scores first, so the words, the dictation and the speaking lessons start at the right level. Keep paper and a pen next to you: you write by hand in Dictation and when you learn new words.' })),
     h('div', { class: 'card' }, h('h3', { text: 'Your scores' }), h('p', { class: 'hint', text: 'Fill in any you have. The best recent one counts for each skill.' }), EXAMS.map(examBox), selfBox),
     h('div', { class: 'card' }, h('h3', { text: 'Your levels' }), lvlRow('written'), lvlRow('listening'), lvlRow('spoken'),
       h('p', { class: 'hint', text: 'Written sets the level of your daily new words. Listening sets the dictation level. Spoken sets where the speaking lessons start.' }),
@@ -146,8 +146,8 @@ function todayPlan() {
     h('div', { class: 'row wrap' }, h('h3', { class: 'grow', text: 'Today' }),
       h('span', { class: 'muted small', text: 'Written ' + (L.written || '?') + ' · Listening ' + (S.dict?.level || L.listening || '?') + ' · Spoken ' + (L.spoken || '?') }),
       h('button', { class: 'btn ghost', onclick: startEdit }, 'Change')),
-    step(1, 'Dictation', dtToday.length ? 'Done: ' + Math.round(dtToday[dtToday.length - 1].acc * 100) + '% of words right' : '8 sentences at your level, about 7 minutes', dtToday.length > 0, 'dictation', dtToday.length ? 'Again' : 'Start'),
-    step(2, '5 new words', left ? left + ' of 5 to go' : 'All 5 learned', !left, 'review', left ? 'Learn' : 'See them'),
+    step(1, 'Dictation', dtToday.length ? 'Done: ' + Math.round(dtToday[dtToday.length - 1].acc * 100) + '% of words right' : '8 sentences at your level, about 7 minutes. Paper and a pen ready.', dtToday.length > 0, 'dictation', dtToday.length ? 'Again' : 'Start'),
+    step(2, '5 new words', left ? left + ' of 5 to go. Write each word and your sentence on paper.' : 'All 5 learned', !left, 'review', left ? 'Learn' : 'See them'),
     step(3, 'Review', revParts.length ? revParts.join(' · ') + ' due' : 'Nothing due', !revParts.length, revTab, 'Review'),
     step(4, 'Speaking lesson', 'Below: say it, don’t read it.', false, null, ''));
 }

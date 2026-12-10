@@ -91,7 +91,7 @@ function useBox(st, word, meaning, rerender, owner, onDone) {
   ta.addEventListener('keydown', e => { if (e.key === 'Enter') send(ta.value); });
   const fb = st.fb;
   return h('div', { class: 'lk-sec' }, h('h3', { class: 'sub-h', text: 'Use it' }),
-    h('p', { class: 'hint', text: 'Say or type your own sentence with “' + word + '”. Something true about your day is best.' }),
+    h('p', { class: 'hint', text: 'Write your own sentence with “' + word + '” on paper first, then say it or type it here. Something true about your day is best.' }),
     h('div', { class: 'row' }, recButton(owner, rerender, async blob => {
       st.busy = true; rerender();
       try { const j = await sttFull(blob, '', { kind: 'words', meta: { word } }); st.draft = j.text; await send(j.text); }

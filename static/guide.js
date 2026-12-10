@@ -10,7 +10,7 @@ S.prefs.guided 为空时显示；点「开始第 1 课」或「收起」就记�
 // One line per page: what you practise there and why. Shown by the page's "?". `zh` is the page name (kept as the field name).
 const PAGE_HELP = {
   today: { zh: 'Today', what: 'Your plan for today: dictation, 5 new words, review, then one speaking lesson. The lesson goes in order: recall old sentences, one sound point, new sentences, then a short talk.', why: 'Every part asks you to say something out loud, not just read it.' },
-  dictation: { zh: 'Dictation', what: 'Listen, type every word, check. Each miss gets a reason you can change. Three sessions in a row at 90% or more moves you up a level.', why: '' },
+  dictation: { zh: 'Dictation', what: 'Listen and write every word on paper, then type what you wrote and check. Each miss gets a reason you can change. Three sessions in a row at 90% or more moves you up a level.', why: '' },
   review: { zh: 'Review · Words', what: 'Your 5 new words for today, then the words that are due. You answer first, then see the card. Right answers come back after 1, 3, 7, 14 and 30 days; a wrong answer comes back tomorrow.', why: 'The number on Review in the sidebar counts everything due: words, phrases and the Fix-it List.' },
   chunks: { zh: 'Review · Phrases', what: 'Phrases you learned, reviewed on a schedule. You see a short cue and say a whole sentence. Speech recognition checks it.', why: 'Knowing a phrase is not the same as being able to say it. Every review asks you to say it, and how smooth you are sets the next review.' },
   errors: { zh: 'Review · Fix-it', what: 'The mistakes that keep coming back in your speaking, and sentences you did not say clearly when shadowing. You work on up to 5 mistakes at a time and check again after 48 hours. Say it right and it is cleared.', why: 'Fewer and more exact: only your own real mistakes, one at a time.' },
@@ -28,7 +28,7 @@ const PAGE_HELP = {
 // Guide steps. `check` returns true when the step is really done; the renderer shows ✓ and lets you move on either way.
 const GUIDE_STEPS = [
   { id: 'welcome', title: 'Welcome to Echo',
-    body: ['Echo is a speaking practice app that makes you talk. It takes about 15 minutes a day.', 'Three rules: say every step out loud; every recording is saved automatically; progress is shown by recordings and real numbers, with no streaks and no scores.', 'These 4 steps set up the app. It takes about 3 minutes.'] },
+    body: ['Echo is a speaking practice app that makes you talk. It takes about 15 minutes a day.', 'Keep paper and a pen next to you. In Dictation you write what you hear by hand, and each new word gets written down with a sentence of your own.', 'Three rules: say every step out loud; every recording is saved automatically; progress is shown by recordings and real numbers, with no streaks and no scores.', 'These 4 steps set up the app. It takes about 3 minutes.'] },
   { id: 'lessons', title: 'Course files',
     body: ['The shadowing audio comes from the IELTS folder on your computer. Sentence subtitles are made on this computer in the background. It is free and needs no internet.'],
     check: () => N > 0 },
