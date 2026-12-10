@@ -361,6 +361,45 @@ def fluency(words: list[list], fallback_text: str = "") -> dict:
     }
 
 
+def fluency_from_audio(samples: np.ndarray, text: str) -> dict:
+    """Waveform-assisted fluency metrics when cloud ASR returns plain text without word timestamps.
+
+    Measures active speech span and >= 0.25 s silent pauses directly from the 30 ms RMS envelope,
+    paired with non-filler/filler word counts from the transcript so Progress curves and 4/3/2
+    Retell remain functional in cloud mode.
+    """
+    raw_toks = [re.sub(r"[^a-z0-9']", "", w.lower().replace("’", "'")) for w in (text or "").split()]
+    toks = [t for t in raw_toks if t]
+    n_fill = sum(1 for t in toks if t in FILLERS)
+    real = len(toks) - n_fill
+
+    loud = _loud_frames(samples)
+    idx = np.flatnonzero(loud)
+    if len(idx) >= 2:
+        span = float(idx[-1] - idx[0] + 1) * 0.03
+        gaps = (np.diff(idx) - 1) * 0.03
+        pauses = int(np.sum(gaps >= PAUSE))
+    else:
+        span = 0.0
+        pauses = 0
+
+    wpm_raw = real / span * 60 if span >= 1.0 else 0.0
+    is_garbled = garbled([[t] for t in toks], wpm_raw)
+    n_runs = max(1, pauses + n_fill + 1) if real else 0
+    return {
+        "words": real,
+        "fillers": n_fill,
+        "pauses": pauses,
+        "span": round(span, 1),
+        "wpm": round(wpm_raw, 1) if span >= 1.0 else 0,
+        "fillers_per100": round(n_fill / real * 100, 1) if real else 0,
+        "pauses_per100": round(pauses / real * 100, 1) if real else 0,
+        "mlr": round(real / n_runs, 1) if n_runs else 0,
+        "reliable": real >= 20 and span >= 10.0 and not is_garbled,
+        "garbled": is_garbled,
+    }
+
+
 def stop_spans(samples: np.ndarray) -> list[tuple[float, float]]:
     """Silences of STOP seconds or more directly from the audio waveform."""
     loud = _loud_frames(samples)

@@ -46,6 +46,7 @@ async function api(path, opts = {}) {
   let r;
   try { r = await fetch(path, opts); }
   catch {
+    if (STATUS?.cloud) throw new Error('Could not reach Echo right now. Check your network connection and try again.');
     // the Mac app (Kaikou.swift) restarts a stopped server by itself; start.command / start.bat runs it in a console window
     throw new Error(window.webkit?.messageHandlers?.kaikou
       ? 'The background service stopped. Echo is restarting it. Wait about 15 seconds and try again.'
@@ -54,7 +55,15 @@ async function api(path, opts = {}) {
         : 'Cannot reach the local service. Make sure the start.bat window is still open (if closed, double-click start.bat again).');
   }
   let j = null; try { j = await r.json(); } catch {}
-  if (!r.ok) throw new Error(j?.error || ('Request failed (' + r.status + ')'));
+  if (!r.ok) {
+    if (r.status === 401 && STATUS?.cloud && !path.startsWith('/api/auth/')) {
+      CLOUD.user = null; CLOUD.quota = null; stateLoaded = false;
+      if (typeof showAuthGate === 'function') showAuthGate('Your session ended. Sign in to continue.');
+    } else if (r.status === 402 && STATUS?.cloud && typeof openUpgradeModal === 'function') {
+      openUpgradeModal(j?.error || 'You have reached today\'s allowance.');
+    }
+    throw new Error(j?.error || ('Request failed (' + r.status + ')'));
+  }
   return j;
 }
 const post = (p, body) => api(p, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -164,7 +173,7 @@ function systemSay(text, btn, tok, rate) {
   next();
 }
 async function playTTS(text, btn, tok, rate, voiceOpt) {
-  const voice = voiceOpt || STATUS.tts?.voice || '';
+  const voice = voiceOpt || (STATUS.cloud ? S.prefs.ttsVoice : '') || STATUS.tts?.voice || '';
   const key = voice + '\n' + text, cached = TTS_CLIPS.get(key);
   let url = cached;
   if (!url) {
@@ -196,7 +205,8 @@ function say(text, btn, opts = {}) {
   if (same) return;
   const tok = ++sayTok;
   speakingBtn = btn || null; btn?.classList.add('speaking');
-  if (STATUS.tts?.on) {
+  const useBailian = STATUS.tts?.on && (!STATUS.cloud || S.prefs.ttsOn !== false);
+  if (useBailian) {
     playTTS(text, btn, tok, opts.rate, opts.voice).catch(() => { // any failure: silently fall back to the system voice
       if (tok !== sayTok) return;
       if (sayAudio) { try { sayAudio.pause(); } catch {} sayAudio = null; }
@@ -757,7 +767,10 @@ function renderHeader() {
   } else {
     $('#subline').textContent = N ? 'Lesson ' + S.prefs.cur + ' of ' + N : '';
   }
-  if (STATUS.lessons) $('#railFoot').textContent = STATUS.ielts_transcribed >= STATUS.lessons ? 'All subtitles ready' : 'Subtitles ' + STATUS.ielts_transcribed + ' / ' + STATUS.lessons + ', made in the background';
+  if (STATUS.cloud) {
+    $('#railFoot').textContent = '';
+    if (typeof renderAccountChip === 'function') renderAccountChip();
+  } else if (STATUS.lessons) $('#railFoot').textContent = STATUS.ielts_transcribed >= STATUS.lessons ? 'All subtitles ready' : 'Subtitles ' + STATUS.ielts_transcribed + ' / ' + STATUS.lessons + ', made in the background';
 }
 let TAB = 'today';
 /* Seven entries in the sidebar; Review, Speak and Drills hold several pages under sub-tabs. TAB is always a page name. */
@@ -809,6 +822,7 @@ function todayTopic() {
 function needKeyNote(kind) {
   const ok = kind === 'omni' ? STATUS.providers?.omni : STATUS.providers?.[STATUS.text_provider];
   if (ok) return null;
+  if (STATUS.cloud) return h('p', { class: 'hint warn', text: kind === 'omni' ? 'AI pronunciation check is not enabled on this server yet.' : 'AI features are temporarily unavailable on this server.' });
   return h('p', { class: 'hint warn' }, kind === 'omni' ? 'AI check needs a Bailian (Qwen-Omni) API key. Add it in Settings.' : 'AI features need a DeepSeek or GLM API key. Add it in Settings.', ' ', h('a', { href: '#settings', onclick: e => { e.preventDefault(); setTab('settings'); } }, 'Open Settings'));
 }
 function seg(values, cur, onPick, fmtv = v => v + '×') {
@@ -938,7 +952,7 @@ async function renderMine() {
     if (tok === MY.tok) renderMine();
     return;
   }
-  if (MY.folder === undefined) MY.folder = MY.items.length ? null : IELTS;
+  if (MY.folder === undefined) MY.folder = (STATUS.cloud || MY.items.length) ? null : IELTS;
   const it = MY.open ? [...ieltsItems(), ...MY.items].find(x => x.f === MY.open) : null;
   const frag = [];
   if (it) {
@@ -974,9 +988,12 @@ async function renderMine() {
       if (!String(tr.status).startsWith('error')) myPoll(path);
     }
   } else {
+    const cloud = !!STATUS.cloud;
     frag.push(h('h2', { class: 'page-title', text: 'Shadowing' }));
-    frag.push(h('p', { class: 'intro', text: 'Pick something to listen to, then say each sentence along with the speaker. Use the IELTS course, or bring your own English: podcasts, textbook audio, videos, or any text. Audio gets sentence-by-sentence subtitles made on this computer; text is read aloud and can become a dictation. Files stay on your computer.' }));
-    const file = h('input', { type: 'file', multiple: true, accept: '.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.txt,audio/*,text/plain', style: 'display:none' });
+    frag.push(h('p', { class: 'intro', text: cloud
+      ? 'Paste any English text (an article, speech or notes) or upload a .txt file. Echo splits it into sentences so you can listen, shadow each line, or turn it into dictation.'
+      : 'Pick something to listen to, then say each sentence along with the speaker. Use the IELTS course, or bring your own English: podcasts, textbook audio, videos, or any text. Audio gets sentence-by-sentence subtitles made on this computer; text is read aloud and can become a dictation. Files stay on your computer.' }));
+    const file = h('input', { type: 'file', multiple: true, accept: cloud ? '.txt,text/plain' : '.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.txt,audio/*,text/plain', style: 'display:none' });
     file.onchange = async () => {
       const files = [...file.files]; if (!files.length) return;
       const fd = new FormData();
@@ -991,22 +1008,27 @@ async function renderMine() {
       renderMine();
     };
     frag.push(h('div', { class: 'row wrap' },
-      h('button', { class: 'btn primary', disabled: MY.busy, onclick: () => file.click() }, 'Add audio or .txt…'),
-      h('button', { class: 'btn', onclick: () => { MY.paste = { title: '', text: '' }; renderMine(); } }, 'Paste text…'),
+      cloud
+        ? h('button', { class: 'btn primary', onclick: () => { MY.paste = { title: '', text: '' }; renderMine(); } }, 'Paste text…')
+        : h('button', { class: 'btn primary', disabled: MY.busy, onclick: () => file.click() }, 'Add audio or .txt…'),
+      cloud
+        ? h('button', { class: 'btn', disabled: MY.busy, onclick: () => file.click() }, 'Upload .txt…')
+        : h('button', { class: 'btn', onclick: () => { MY.paste = { title: '', text: '' }; renderMine(); } }, 'Paste text…'),
       MY.busy ? h('span', { class: 'thinking', text: 'Adding…' }) : null,
       h('span', { class: 'grow' }),
-      h('button', { class: 'btn ghost', onclick: async () => { try { await post('/api/materials/reveal', {}); } catch (e) { alertBox(e.message); } } }, IS_MAC ? 'Open folder in Finder' : 'Open folder in Explorer'),
+      !cloud ? h('button', { class: 'btn ghost', onclick: async () => { try { await post('/api/materials/reveal', {}); } catch (e) { alertBox(e.message); } } }, IS_MAC ? 'Open folder in Finder' : 'Open folder in Explorer') : null,
       h('button', { class: 'btn ghost', onclick: async () => { await loadMine(); renderMine(); } }, 'Refresh'),
       file));
     if (MY.paste) frag.push(minePaste());
-    frag.push(h('p', { class: 'hint', text: 'You can also drop files or folders straight into this folder and press Refresh. Move files between folders in ' + (IS_MAC ? 'Finder.' : 'Explorer.') }));
+    if (!cloud) frag.push(h('p', { class: 'hint', text: 'You can also drop files or folders straight into this folder and press Refresh. Move files between folders in ' + (IS_MAC ? 'Finder.' : 'Explorer.') }));
     if (MY.err) frag.push(h('p', { class: 'err', text: MY.err }));
     const folders = ['', ...MY.folders];
     if (MY.folder != null && MY.folder !== IELTS && !folders.includes(MY.folder)) MY.folder = null;
+    if (cloud && MY.folder === IELTS) MY.folder = null;
     const count = f => MY.items.filter(x => f == null || x.folder === f).length;
     frag.push(h('div', { class: 'row wrap mine-bar' },
       h('div', { class: 'chips' },
-        h('button', { class: 'chip' + (MY.folder === IELTS ? ' on' : ''), onclick: () => { MY.folder = IELTS; renderMine(); } }, IELTS + ' · ' + N),
+        !cloud ? h('button', { class: 'chip' + (MY.folder === IELTS ? ' on' : ''), onclick: () => { MY.folder = IELTS; renderMine(); } }, IELTS + ' · ' + N) : null,
         h('button', { class: 'chip' + (MY.folder == null ? ' on' : ''), onclick: () => { MY.folder = null; renderMine(); } }, 'All my materials · ' + count(null)),
         folders.map(f => h('button', { class: 'chip' + (MY.folder === f ? ' on' : ''), onclick: () => { MY.folder = f; renderMine(); } }, (f || 'Not in a folder') + ' · ' + count(f))),
         MY.newFolder != null ? h('form', { class: 'row', onsubmit: async e => {
@@ -1299,7 +1321,16 @@ function renderChunks() {
     anki.disabled = true;
     try {
       const j = await post('/api/export/anki', {});
-      alertBox('Exported ' + j.n + ' cards to your Downloads folder: ' + j.name + (j.skipped ? ' (' + j.skipped + ' without a meaning were skipped)' : '') + '. In Anki, choose File > Import.');
+      if (j.content) {
+        const blob = new Blob([j.content], { type: 'text/tab-separated-values;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const a = h('a', { href: url, download: j.name || 'Echo-Anki.txt' });
+        document.body.append(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+        alertBox('Downloaded ' + j.n + ' cards (' + j.name + '). In Anki, choose File > Import.');
+      } else {
+        alertBox('Exported ' + j.n + ' cards to your Downloads folder: ' + j.name + (j.skipped ? ' (' + j.skipped + ' without a meaning were skipped)' : '') + '. In Anki, choose File > Import.');
+      }
     } catch (e) { alertBox(e.message); }
     anki.disabled = false;
   } }, 'Export to Anki');
@@ -2258,7 +2289,12 @@ async function renderProgress() {
 /* ================= SETTINGS ================= */
 async function renderSettings() {
   const root = $('#view-settings'); if (root.hidden) return;
-  try { CFG = await api('/api/config'); STATUS = await api('/api/status'); } catch (e) { root.replaceChildren(h('p', { class: 'err', text: e.message })); return; }
+  try { STATUS = await api('/api/status'); } catch (e) { root.replaceChildren(h('p', { class: 'err', text: e.message })); return; }
+  if (STATUS.cloud && typeof renderCloudSettings === 'function') {
+    await renderCloudSettings(root, STATUS);
+    return;
+  }
+  try { CFG = await api('/api/config'); } catch (e) { root.replaceChildren(h('p', { class: 'err', text: e.message })); return; }
   const frag = [h('h2', { class: 'page-title', text: 'Settings' }), settingsLearning(STATUS)];
   const U = await api('/api/usage').catch(() => null);
   if (U) {
@@ -2358,10 +2394,20 @@ async function renderSettings() {
 }
 
 /* ================= boot ================= */
-(async function boot() {
+let _badgeTimer = 0;
+function resetSessionState() {
+  Object.assign(S, { days: {}, lessons: {}, srs: {}, cards: {}, errs: {}, pron: { tests: [], drills: {} }, shadow: {}, repairs: [], chatTasks: [], rb: { n: 0, unit: 0, log: [], cur: null }, words: {}, wmeta: {}, profile: null, dict: null, redo: [], prefs: { cur: 1, voice: '', ttsRate: 0.95, autoSpeak: true, level: 'normal', rate: 1, blind: false } });
+  RECS.list = []; RECS.dirty = true; RECS.ok = false;
+  MY.items = null; MY.folders = []; MY.open = null; MY.folder = undefined;
+  stateLoaded = false; saveDirty = false; saveWarned = false;
+}
+async function bootAfterAuth() {
+  resetSessionState();
+  if (typeof hideAuthGate === 'function') hideAuthGate();
   try {
     const [ls, st] = await Promise.all([api('/api/lessons'), api('/api/status')]);
     LESSONS = ls.lessons; N = LESSONS.length; STATUS = st; LESSON_ERR = ls.error || '';
+    if (typeof cloudSyncFromStatus === 'function') cloudSyncFromStatus(st);
     await Promise.all([
       api('/api/state').then(d => { for (const k of ['days', 'lessons', 'srs', 'cards', 'errs', 'pron', 'shadow', 'repairs', 'chatTasks', 'rb', 'words', 'wmeta', 'profile', 'dict', 'redo']) if (d[k]) S[k] = d[k]; Object.assign(S.prefs, d.prefs || {}); stateLoaded = true; })
         .catch(e => alertBox('Could not load your earlier progress (' + e.message + '). This session will not be saved. Press ' + MOD_KEY + '+R to reload.')),
@@ -2374,5 +2420,17 @@ async function renderSettings() {
   CHAT.lesson = S.prefs.cur;
   renderHeader(); updateBadge(); updateWordBadge();
   setTab((location.hash || '#today').slice(1));
-  setInterval(() => { updateBadge(); updateWordBadge(); }, 60000);
+  if (!_badgeTimer) _badgeTimer = setInterval(() => { updateBadge(); updateWordBadge(); if (STATUS.cloud && typeof cloudRefreshAuth === 'function') cloudRefreshAuth(); }, 60000);
+}
+(async function boot() {
+  try {
+    const st = await api('/api/status');
+    STATUS = st;
+    if (typeof cloudSyncFromStatus === 'function') cloudSyncFromStatus(st);
+    if (st.cloud && !st.auth?.user) {
+      if (typeof showAuthGate === 'function') showAuthGate();
+      return;
+    }
+  } catch (e) { $('#view-today').replaceChildren(h('p', { class: 'err', text: e.message })); return; }
+  await bootAfterAuth();
 })();

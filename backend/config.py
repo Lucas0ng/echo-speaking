@@ -83,8 +83,65 @@ TTS_DEFAULT_MODEL = "qwen-audio-3.1-tts-flash"
 TEXT_PROVIDERS = ("deepseek", "glm")
 KNOWN_PROVIDERS = tuple(DEFAULT_CFG["providers"].keys())
 LOCAL_HOSTS = {"127.0.0.1", "localhost", "::1"}
+_USER_ID_RE = re.compile(r"^[a-zA-Z0-9_-]{3,64}$")
 
 CFG_LOCK = threading.RLock()
+
+
+def is_cloud_mode() -> bool:
+    return str(os.environ.get("ECHO_CLOUD") or "").strip().lower() in ("1", "true", "yes", "on")
+
+
+def allowed_hosts() -> set[str]:
+    hosts = set(LOCAL_HOSTS)
+    raw = str(os.environ.get("ECHO_ALLOWED_HOSTS") or "")
+    for item in raw.split(","):
+        h = item.strip().lower()
+        if h:
+            hosts.add(h)
+    return hosts
+
+
+def user_dir(user_id: str) -> Path:
+    uid = str(user_id or "").strip()
+    if not _USER_ID_RE.fullmatch(uid):
+        raise AppError(400, "Invalid user identifier.")
+    return DATA / "users" / uid
+
+
+def apply_env_overrides(cfg: dict) -> dict:
+    """Overlay cloud/deployment environment variables onto provider config in memory."""
+    if is_cloud_mode():
+        cfg["stt_engine"] = "deepseek"
+    if os.environ.get("ECHO_TEXT_PROVIDER"):
+        tp = os.environ["ECHO_TEXT_PROVIDER"].strip()
+        if tp in TEXT_PROVIDERS:
+            cfg["text_provider"] = tp
+    if os.environ.get("ECHO_STT_ENGINE") and not is_cloud_mode():
+        se = os.environ["ECHO_STT_ENGINE"].strip()
+        if se in ("local", "deepseek"):
+            cfg["stt_engine"] = se
+
+    env_map = {
+        "deepseek": ("ECHO_DEEPSEEK_API_KEY", "ECHO_DEEPSEEK_BASE_URL", "ECHO_DEEPSEEK_MODEL"),
+        "glm": ("ECHO_GLM_API_KEY", "ECHO_GLM_BASE_URL", "ECHO_GLM_MODEL"),
+        "omni": ("ECHO_OMNI_API_KEY", "ECHO_OMNI_BASE_URL", "ECHO_OMNI_MODEL"),
+        "tts": ("ECHO_TTS_API_KEY", "ECHO_TTS_BASE_URL", "ECHO_TTS_MODEL"),
+    }
+    for pname, (k_env, u_env, m_env) in env_map.items():
+        p = cfg["providers"].setdefault(pname, {})
+        if os.environ.get(k_env):
+            p["api_key"] = os.environ[k_env].strip()
+        if os.environ.get(u_env):
+            p["base_url"] = os.environ[u_env].strip().rstrip("/")
+        if os.environ.get(m_env):
+            p["model"] = os.environ[m_env].strip()
+    tts_p = cfg["providers"].setdefault("tts", {})
+    if os.environ.get("ECHO_TTS_VOICE"):
+        tts_p["voice"] = os.environ["ECHO_TTS_VOICE"].strip()
+    if os.environ.get("ECHO_TTS_ON") is not None:
+        tts_p["on"] = str(os.environ["ECHO_TTS_ON"]).strip().lower() in ("1", "true", "yes", "on")
+    return cfg
 
 
 def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None:
@@ -182,7 +239,7 @@ def load_cfg() -> dict:
                 bak.chmod(0o600)
             except OSError:
                 pass
-    return cfg
+    return apply_env_overrides(cfg)
 
 
 def save_cfg(cfg: dict) -> None:
@@ -191,7 +248,7 @@ def save_cfg(cfg: dict) -> None:
 
 
 CFG = load_cfg()
-if not CFG_PATH.exists():
+if not CFG_PATH.exists() and not is_cloud_mode():
     save_cfg(CFG)
 
 
@@ -203,6 +260,24 @@ def get_cfg_snapshot() -> dict:
 def masked(cfg: dict | None = None) -> dict:
     out = json.loads(json.dumps(cfg)) if cfg is not None else get_cfg_snapshot()
     omni_key = str((out["providers"].get("omni") or {}).get("api_key") or "")
+    if is_cloud_mode():
+        provs = {}
+        for name, p in out["providers"].items():
+            k = str(p.get("api_key") or "")
+            if name == "tts" and not k and omni_key:
+                k = omni_key
+            provs[name] = {
+                "label": p.get("label", name),
+                "has_key": bool(k),
+                "model": p.get("model", ""),
+                **({"on": bool(p.get("on")), "voice": p.get("voice", TTS_DEFAULT_VOICE)} if name == "tts" else {}),
+            }
+        return {
+            "cloud": True,
+            "text_provider": out.get("text_provider", "deepseek"),
+            "stt_engine": "deepseek",
+            "providers": provs,
+        }
     for name, p in out["providers"].items():
         k = str(p.get("api_key") or "")
         if name == "tts" and not k and omni_key:
@@ -365,7 +440,16 @@ def get_lessons() -> tuple[list[dict], str]:
         return lessons, err
 
 
-def safe_media(rel: str) -> Path:
+def safe_media(rel: str, user_id: str | None = None) -> Path:
+    if user_id:
+        base = my_dir(user_id).resolve()
+        sub = rel[len(MY_DIR) + 1 :] if rel.startswith(MY_DIR + "/") else rel
+        p = (base / sub).resolve()
+        if base not in p.parents and p != base:
+            raise AppError(400, "That path is outside your materials folder.")
+        if not p.is_file():
+            raise AppError(404, "Could not find this file.")
+        return p
     base = media_dir().resolve()
     p = (base / rel).resolve()
     if base not in p.parents and p != base:
@@ -381,13 +465,15 @@ AUDIO_EXT = {".mp3", ".m4a", ".aac", ".wav", ".flac", ".ogg", ".opus", ".webm", 
 _BAD_NAME = re.compile(r'[\x00-\x1f\x7f/\\:*?"<>|]')
 
 
-def my_dir() -> Path:
+def my_dir(user_id: str | None = None) -> Path:
+    if user_id:
+        return user_dir(user_id) / "materials"
     return media_dir() / MY_DIR
 
 
-def materials(status_of) -> list[dict]:
-    """Audio and text files under <media_dir>/我的素材/, in subfolders too."""
-    d = my_dir()
+def materials(status_of, user_id: str | None = None) -> list[dict]:
+    """Audio and text files under <media_dir>/我的素材/ (or per-user materials in cloud mode)."""
+    d = my_dir(user_id)
     if not d.is_dir():
         return []
     out = []
@@ -395,6 +481,8 @@ def materials(status_of) -> list[dict]:
         if not p.is_file() or any(part.startswith(".") for part in p.relative_to(d).parts):
             continue
         ext = p.suffix.lower()
+        if user_id and ext != ".txt":
+            continue
         if ext not in AUDIO_EXT and ext != ".txt":
             continue
         rel = f"{MY_DIR}/{p.relative_to(d).as_posix()}"
@@ -414,8 +502,8 @@ def materials(status_of) -> list[dict]:
     return sorted(out, key=lambda m: -m["added"])
 
 
-def my_folders() -> list[str]:
-    d = my_dir()
+def my_folders(user_id: str | None = None) -> list[str]:
+    d = my_dir(user_id)
     if not d.is_dir():
         return []
     return sorted(
@@ -425,9 +513,9 @@ def my_folders() -> list[str]:
     )
 
 
-def my_subdir(folder: str) -> Path:
+def my_subdir(folder: str, user_id: str | None = None) -> Path:
     """A subfolder of 我的素材 named by the learner; never outside it."""
-    d = my_dir()
+    d = my_dir(user_id)
     parts = [_BAD_NAME.sub("_", x).strip(" .") for x in str(folder or "").replace("\\", "/").split("/")]
     parts = [x for x in parts if x and x != ".."]
     sub = d.joinpath(*parts) if parts else d

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import asyncio
 import base64
+import contextvars
 import hashlib
 import json
 import re
@@ -25,8 +26,12 @@ from backend.config import (
     USAGE_PATH,
     atomic_write_bytes,
     atomic_write_text,
+    is_cloud_mode,
     scrub_secrets,
 )
+
+CURRENT_USER_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar("echo_user_id", default=None)
+CURRENT_USAGE_METRIC: contextvars.ContextVar[str] = contextvars.ContextVar("echo_usage_metric", default="ai")
 
 # ---------------------------------------------------------------- shared HTTP client with proxy fallback
 _HTTP_CLIENT: httpx.AsyncClient | None = None
@@ -85,6 +90,34 @@ def _append_usage(row: dict) -> None:
             f.write(line)
 
 
+def _record_cloud_usage(
+    metric: str,
+    provider_label: str,
+    model: str,
+    in_tokens: int = 0,
+    out_tokens: int = 0,
+    secs: float = 0.0,
+    chars: int = 0,
+    cost: float | None = None,
+) -> None:
+    uid = CURRENT_USER_ID.get()
+    if not uid or not is_cloud_mode():
+        return
+    from backend import accounts
+
+    accounts.record_usage(
+        uid,
+        metric=metric,
+        provider=provider_label,
+        model=model,
+        in_tokens=in_tokens,
+        out_tokens=out_tokens,
+        secs=secs,
+        chars=chars,
+        cost_yuan=cost or 0.0,
+    )
+
+
 def log_usage(p: dict, usage: dict | None) -> None:
     if not usage or not isinstance(usage, dict):
         return
@@ -114,6 +147,14 @@ def log_usage(p: dict, usage: dict | None) -> None:
             "cost": cost,
         }
     )
+    _record_cloud_usage(
+        CURRENT_USAGE_METRIC.get() or "ai",
+        str(p.get("label") or ""),
+        model,
+        in_tokens=tin,
+        out_tokens=tout,
+        cost=cost,
+    )
 
 
 def log_asr_usage(seconds: float) -> None:
@@ -133,6 +174,7 @@ def log_asr_usage(seconds: float) -> None:
             "cost": cost,
         }
     )
+    _record_cloud_usage("stt", "DeepSeek", "deepseek-asr", secs=secs, cost=cost)
 
 
 def log_tts_usage(model: str, chars: int) -> None:
@@ -152,6 +194,7 @@ def log_tts_usage(model: str, chars: int) -> None:
             "cost": cost,
         }
     )
+    _record_cloud_usage("tts", "Bailian text-to-speech", model, chars=n, cost=cost)
 
 
 def summarize_usage(month: str | None = None) -> dict:
@@ -200,6 +243,8 @@ def provider(name: str) -> dict:
     with CFG_LOCK:
         p = dict(CFG["providers"].get(name) or {})
     if not p or not p.get("api_key") or not p.get("model"):
+        if is_cloud_mode():
+            raise HTTPException(503, f"{p.get('label', name)} is not enabled on this server yet.")
         raise HTTPException(400, f"Add the API key and model for {p.get('label', name)} in Settings first.")
     return p
 
@@ -318,7 +363,7 @@ async def ai_json_en(messages: list, temperature: float = 0.5, think: bool = Fal
     return out
 
 
-async def ai_text_cached(body: dict) -> dict:
+async def ai_text_cached(body: dict, before_call=None) -> dict:
     with CFG_LOCK:
         default_tp = CFG.get("text_provider", "deepseek")
     name = str(body.get("provider") or default_tp)
@@ -358,6 +403,9 @@ async def ai_text_cached(body: dict) -> dict:
             cpath.unlink(missing_ok=True)
     if body.get("cache_only"):
         return {"miss": True}
+
+    if before_call is not None:
+        before_call()
 
     text = await chat_completion(p, msgs, want_json, temperature=temperature, think=think)
     if CJK.search(text):
@@ -426,7 +474,7 @@ async def cloud_asr(samples: np.ndarray) -> str:
         DEEPSEEK_ASR_URL,
         headers={"Authorization": f"Bearer {key}"},
         files={"file": ("audio.wav", wav_bytes(samples), "audio/wav")},
-        timeout=httpx.Timeout(20, connect=8),
+        timeout=httpx.Timeout(35, connect=10),
     )
     if r.status_code != 200:
         raise RuntimeError(f"DeepSeek speech recognition failed {r.status_code}: {scrub_secrets(r.text)[:200]}")
@@ -439,6 +487,37 @@ async def cloud_asr(samples: np.ndarray) -> str:
         raise RuntimeError("DeepSeek speech recognition returned no text")
     log_asr_usage(len(samples) / SR)
     return text
+
+
+async def cloud_asr_long(samples: np.ndarray, chunk_secs: float = 95.0) -> str:
+    """Transcribe recordings of any length up to 4 min by splitting at quiet frames when > 105 s."""
+    max_single = int(105 * SR)
+    if len(samples) <= max_single:
+        return await cloud_asr(samples)
+    parts: list[str] = []
+    pos = 0
+    total = len(samples)
+    step = int(chunk_secs * SR)
+    win = int(SR * 0.2)
+    while pos < total:
+        end = min(total, pos + step)
+        if end < total:
+            # Search a 12-second window around `end` for the quietest 200 ms boundary.
+            lo = max(pos + int(30 * SR), end - int(10 * SR))
+            hi = min(total - win, end + int(2 * SR))
+            if hi > lo:
+                seg = samples[lo:hi]
+                n_frames = len(seg) // win
+                if n_frames > 0:
+                    rms = np.sqrt((seg[: n_frames * win].reshape(n_frames, win) ** 2).mean(axis=1))
+                    end = lo + int(np.argmin(rms)) * win + win // 2
+        chunk = samples[pos:end]
+        if len(chunk) >= int(SR * 0.3):
+            t = await cloud_asr(chunk)
+            if t:
+                parts.append(t)
+        pos = end
+    return " ".join(parts).strip()
 
 
 # ---------------------------------------------------------------- Bailian TTS
@@ -515,7 +594,7 @@ def _tts_cached(digest: str) -> tuple[Path, str] | None:
     return None
 
 
-async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, use_cache: bool = True) -> tuple[Path, str]:
+async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, use_cache: bool = True, before_call=None) -> tuple[Path, str]:
     """Synthesize via Bailian TTS and cache under data/tts/<sha256(model+voice+text)>."""
     digest = hashlib.sha256(json.dumps([model, voice, text], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
     if use_cache:
@@ -537,6 +616,9 @@ async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, 
             hit = _tts_cached(digest)
             if hit:
                 return hit
+
+        if before_call is not None:
+            before_call()
 
         if model.startswith("qwen-audio"):
             url = base_url + "/services/audio/tts/SpeechSynthesizer"

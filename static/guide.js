@@ -47,13 +47,19 @@ const GUIDE_STEPS = [
 const GUIDE = { open: null, micOk: null, keyMsg: '', keyBad: false };
 let HELP_POP = null;
 
+const guideSteps = () => (typeof STATUS !== 'undefined' && STATUS?.cloud
+  ? GUIDE_STEPS.filter(s => s.id !== 'lessons' && s.id !== 'ai')
+  : GUIDE_STEPS);
+
 const guideNext = id => {
-  const i = GUIDE_STEPS.findIndex(s => s.id === id);
-  return (GUIDE_STEPS[i + 1] || GUIDE_STEPS[i]).id;
+  const steps = guideSteps();
+  const i = steps.findIndex(s => s.id === id);
+  return (steps[i + 1] || steps[i]).id;
 };
 function guideDefaultOpen() {
-  if (!GUIDE_STEPS.some(s => s.check && s.check())) return 'welcome';
-  const next = GUIDE_STEPS.find(s => s.check && !s.check());
+  const steps = guideSteps();
+  if (!steps.some(s => s.check && s.check())) return 'welcome';
+  const next = steps.find(s => s.check && !s.check());
   return next ? next.id : 'start';
 }
 
@@ -104,7 +110,7 @@ function guideMicBody() {
   }
   const msg = h('p', { class: 'hint' });
   if (GUIDE.micOk === true) msg.textContent = 'The microphone works.';
-  else if (typeof GUIDE.micOk === 'string') msg.textContent = 'The microphone could not open: ' + GUIDE.micOk + ((typeof IS_MAC === 'undefined' || IS_MAC) ? '. Allow Echo in System Settings › Privacy & Security › Microphone.' : '. Allow microphone access in Windows Settings › Privacy & security › Microphone.');
+  else if (typeof GUIDE.micOk === 'string') msg.textContent = 'The microphone could not open: ' + GUIDE.micOk + (STATUS?.cloud ? '. Allow microphone access for this site in your browser address bar.' : (typeof IS_MAC === 'undefined' || IS_MAC) ? '. Allow Echo in System Settings › Privacy & Security › Microphone.' : '. Allow microphone access in Windows Settings › Privacy & security › Microphone.');
   const test = h('button', { class: 'btn' }, 'Test microphone');
   test.onclick = async () => {
     try {
@@ -138,8 +144,9 @@ function guideStepBody(step) {
 
 function guideCard() {
   if (S.prefs.guided) return null;
-  if (GUIDE.open == null) GUIDE.open = guideDefaultOpen();
-  const remaining = GUIDE_STEPS.filter(s => s.check && !s.check()).length;
+  const steps = guideSteps();
+  if (GUIDE.open == null || !steps.some(s => s.id === GUIDE.open)) GUIDE.open = guideDefaultOpen();
+  const remaining = steps.filter(s => s.check && !s.check()).length;
   const head = h('div', { class: 'guide-head row' },
     h('h2', { text: 'Get started' }),
     h('span', { class: 'hint grow', text: remaining + (remaining === 1 ? ' step left' : ' steps left') }),
@@ -148,7 +155,7 @@ function guideCard() {
       alertBox('You can open this again in Settings.');
     } }, 'Hide'));
   const list = h('ol', { class: 'guide-steps' });
-  GUIDE_STEPS.forEach((step, i) => {
+  steps.forEach((step, i) => {
     const done = !!(step.check && step.check());
     const open = GUIDE.open === step.id;
     const title = h('button', { class: 'guide-step-title', 'aria-expanded': String(open), onclick: () => { GUIDE.open = step.id; renderToday(); } },

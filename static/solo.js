@@ -9,7 +9,7 @@ day      睡前复述今天：按时间顺序讲今天，试着用上最近学�
 */
 const SOLO_MODES = {
   nonstop: { zh: '60 seconds non-stop', secs: 60, intro: 'Start talking as soon as you see the topic and do not stop for 60 seconds. If you get stuck, say "let me think", say it another way, or just keep going. Right or wrong does not matter. We only count how often you stop.' },
-  picture: { zh: 'Describe a picture', secs: 90, intro: 'Pick a photo (it stays on this computer) or describe the place you are in now. Start with the big picture, then the details: what is there, where, what is happening, how it feels.' },
+  picture: { zh: 'Describe a picture', secs: 90, intro: 'Pick a photo (it stays on your device) or describe the place you are in now. Start with the big picture, then the details: what is there, where, what is happening, how it feels.' },
   day: { zh: 'Retell your day', secs: 60, intro: 'Spend 1 minute telling your day in order: what you did, what went well, what was annoying. Try to use the phrases below.' },
 };
 // Everyday prompts for 60 seconds non-stop: things you can talk about without preparing, nothing you need facts for.

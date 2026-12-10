@@ -447,7 +447,7 @@ async def lookup_card(q: str, sentence: str = "") -> dict:
     return card
 
 
-async def lookup_word(body: dict) -> dict:
+async def lookup_word(body: dict, before_call=None) -> dict:
     q = re.sub(r"\s+", " ", str(body.get("q") or "")).strip()[:60]
     if not q or not re.search(r"[A-Za-z]", q):
         raise HTTPException(400, "Type an English word or phrase.")
@@ -461,6 +461,8 @@ async def lookup_word(body: dict) -> dict:
         hit, f = _cache_get("card\n" + _norm_word(q))
         if hit and hit.get("meaning"):
             return hit
+        if before_call is not None:
+            before_call()
         card = await lookup_card(q, "")
         atomic_write_text(f, json.dumps(card, ensure_ascii=False))
         return card
@@ -469,6 +471,8 @@ async def lookup_word(body: dict) -> dict:
         hit, f = _cache_get("here\n" + _norm_word(q) + "\n" + sentence)
         if hit and hit.get("here"):
             return hit
+        if before_call is not None:
+            before_call()
         out = await ai_json_en(
             [
                 {
@@ -494,6 +498,8 @@ async def lookup_word(body: dict) -> dict:
         hit, f = _cache_get(f"simpler{step}\n{_norm_word(q)}\n" + (",".join(known) if step == 3 else ""))
         if hit and isinstance(hit.get("lines"), list):
             return hit
+        if before_call is not None:
+            before_call()
         msgs = [{"role": "user", "content": tpl.format(w=q, meaning=meaning, known=", ".join(known) or "(none yet)")}]
         out = await ai_json_en(msgs, temperature=0.5)
         if not isinstance(out, dict) or not isinstance(out.get("lines"), list):
@@ -517,6 +523,8 @@ async def lookup_word(body: dict) -> dict:
         hit, f = _cache_get(f"more{n}\n{_norm_word(q)}")
         if hit and isinstance(hit.get("examples"), list):
             return hit
+        if before_call is not None:
+            before_call()
         out = await ai_json_en(
             [
                 {

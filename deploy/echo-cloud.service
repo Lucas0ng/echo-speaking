@@ -1,0 +1,19 @@
+[Unit]
+Description=Echo Cloud (English speaking & listening studio)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/echo
+EnvironmentFile=/etc/echo/echo.env
+ExecStart=/opt/echo/.venv/bin/uvicorn app:app --host 127.0.0.1 --port 8765 --workers 1 --proxy-headers --forwarded-allow-ips=127.0.0.1
+Restart=always
+RestartSec=3
+MemoryMax=768M
+TasksMax=128
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

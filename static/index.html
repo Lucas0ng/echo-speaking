@@ -5,12 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Echo</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="authGate" class="auth-gate" hidden></div>
 <div class="app">
   <aside class="rail">
     <div class="brand">
@@ -36,6 +34,7 @@
       <a href="#patterns" data-tab="drills" class="nav-small">Drills</a>
       <a href="#settings" data-tab="settings" class="nav-small">Settings</a>
     </nav>
+    <div class="acct-bar" id="acctBar" hidden></div>
     <p class="foot" id="railFoot"></p>
   </aside>
   <div class="main">
@@ -87,6 +86,7 @@
 <script src="evidence.js"></script>
 <script src="placement.js"></script>
 <script src="course.js"></script>
+<script src="cloud.js"></script>
 <script src="app.js"></script>
 <script src="lexicon.js"></script>
 <script src="mywords.js"></script>

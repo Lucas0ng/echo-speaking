@@ -1,13 +1,17 @@
-"""Local-only HTTP security middleware and safe request-body helpers."""
+"""HTTP security middleware (local loopback + cloud allowed-hosts/HTTPS CSRF guards) and helpers."""
 from __future__ import annotations
 
+import json
 from urllib.parse import urlsplit
 
 from fastapi import HTTPException, Request
 from fastapi.responses import JSONResponse
 
-ALLOWED_HOSTS = {"127.0.0.1", "localhost", "::1"}
+from backend.config import LOCAL_HOSTS, allowed_hosts, is_cloud_mode
+
+ALLOWED_HOSTS = LOCAL_HOSTS
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
+MAX_JSON_BYTES = 2 * 1024 * 1024  # 2 MB cap prevents memory exhaustion in cloud mode
 
 
 def _parse_host_port(raw: str) -> tuple[str, int | None] | None:
@@ -25,15 +29,41 @@ def _parse_host_port(raw: str) -> tuple[str, int | None] | None:
     return host, port
 
 
+def is_https_request(request: Request) -> bool:
+    if request.url.scheme == "https":
+        return True
+    proto = (request.headers.get("x-forwarded-proto") or "").split(",", 1)[0].strip().lower()
+    return proto == "https"
+
+
+def client_ip(request: Request) -> str:
+    """Return real client IP, using the proxy-appended rightmost X-Forwarded-For entry behind loopback."""
+    peer = request.client.host if request.client else ""
+    if peer in ("127.0.0.1", "::1", "localhost"):
+        xff = request.headers.get("x-forwarded-for") or ""
+        parts = [p.strip() for p in xff.split(",") if p.strip()]
+        if parts:
+            return parts[-1]
+    return peer or "unknown"
+
+
 def verify_local_request(request: Request) -> JSONResponse | None:
     """Block DNS rebinding (bad Host) and cross-site browser requests (Origin / Sec-Fetch-Site).
 
-    Browser pages on http://127.0.0.1:<port> (and the Mac WKWebView) pass exact Host + Origin checks.
-    Local CLI scripts (curl, tools/gen_units.py) send no Origin/Sec-Fetch-Site and still work.
+    In local mode, only loopback hosts over http are allowed.
+    In cloud mode, hosts listed in ECHO_ALLOWED_HOSTS are also allowed over https (behind Caddy/reverse proxy).
     """
+    cloud = is_cloud_mode()
+    valid_hosts = allowed_hosts() if cloud else ALLOWED_HOSTS
     host_info = _parse_host_port(request.headers.get("host", ""))
-    if not host_info or host_info[0] not in ALLOWED_HOSTS:
+    if not host_info or host_info[0] not in valid_hosts:
         return JSONResponse({"error": "Blocked request with an unexpected Host header."}, status_code=403)
+
+    path = request.url.path
+    if cloud and path == "/api/health":
+        return None
+    if cloud and path.startswith("/api/billing/webhook/"):
+        return None
 
     method = request.method.upper()
     sfs = (request.headers.get("sec-fetch-site") or "").strip().lower()
@@ -51,18 +81,27 @@ def verify_local_request(request: Request) -> JSONResponse | None:
                 o_port = op.port
             except ValueError:
                 return JSONResponse({"error": "Invalid Origin header."}, status_code=403)
-            if op.scheme != "http" or o_host not in ALLOWED_HOSTS or (o_host, o_port) != host_info:
+            if o_host not in valid_hosts or (o_host, o_port) != host_info:
                 return JSONResponse({"error": "Cross-origin requests are blocked."}, status_code=403)
-    elif request.url.path.startswith("/api/") and sfs == "cross-site":
+            if cloud and o_host not in ALLOWED_HOSTS:
+                if op.scheme != "https":
+                    return JSONResponse({"error": "Cross-origin requests are blocked."}, status_code=403)
+            else:
+                if op.scheme not in (("http", "https") if cloud else ("http",)):
+                    return JSONResponse({"error": "Cross-origin requests are blocked."}, status_code=403)
+    elif path.startswith("/api/") and sfs == "cross-site":
         return JSONResponse({"error": "Cross-site API access is blocked."}, status_code=403)
 
     return None
 
 
-async def read_json_object(req: Request) -> dict:
-    """Parse a request body as a JSON object, returning 400 on malformed input."""
+async def read_json_object(req: Request, max_bytes: int = MAX_JSON_BYTES) -> dict:
+    """Parse a request body as a JSON object with a size limit, returning 400/413 on bad input."""
+    raw = await req.body()
+    if len(raw) > max_bytes:
+        raise HTTPException(413, f"Request body is too large (limit {max_bytes // (1024 * 1024)} MB).")
     try:
-        body = await req.json()
+        body = json.loads(raw.decode("utf-8"))
     except Exception:
         raise HTTPException(400, "Bad request: valid JSON expected.")
     if not isinstance(body, dict):

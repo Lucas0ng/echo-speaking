@@ -1,0 +1,7 @@
+# Cloud-only Python dependencies for Echo (no local Whisper or CUDA packages).
+fastapi==0.159.1
+uvicorn==0.54.0
+python-multipart==0.0.32
+httpx==0.28.1
+numpy==2.5.4
+av==19.0.2
