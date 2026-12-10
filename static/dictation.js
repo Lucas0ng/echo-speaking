@@ -231,7 +231,7 @@ function dtSessionsInRow() {
 function renderDictation() {
   const root = $('#view-dictation'); const st = dtState();
   const kids = [h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: 'Dictation' }),
-    h('p', { class: 'intro', text: 'Have paper and a pen ready. Write each sentence by hand as you listen, then type what you wrote and check it. You will see exactly which words you missed and why.' }))];
+    h('p', { class: 'intro', text: 'Listen, type every word you hear, then see exactly which words you missed and why.' }))];
   if (DT.busy) { kids.push(h('p', { class: 'thinking', text: DT.busy })); reput(root, ...kids); return; }
   if (DT.summary) {
     const s = DT.summary;
@@ -259,7 +259,7 @@ function renderDictation() {
     reput(root, ...kids); return;
   }
   const item = DT.items[DT.i];
-  const input = h('textarea', { class: 'dt-input', rows: 2, placeholder: 'Type what you wrote on paper', disabled: !!DT.res, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', oninput: e => { DT.typed = e.target.value; } }, DT.typed);
+  const input = h('textarea', { class: 'dt-input', rows: 2, placeholder: 'Type what you hear', disabled: !!DT.res, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', oninput: e => { DT.typed = e.target.value; } }, DT.typed);
   input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (!DT.res && DT.typed.trim()) submit(); } });
   const submit = async () => { DT.busy = ''; await dtCheck(); dtRerender(); };
   const left = DT_MAX_PLAYS - DT.plays, done = !!DT.res;
