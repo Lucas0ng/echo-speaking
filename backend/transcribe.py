@@ -5,7 +5,13 @@ or spawning worker threads inside every background transcription child process.
 """
 from __future__ import annotations
 
+import os
 import sys
+
+if sys.platform == "win32":
+    os.environ.setdefault("PYTHONUTF8", "1")
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 from backend.whisper_worker import transcribe_file_inproc
 

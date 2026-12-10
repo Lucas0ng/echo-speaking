@@ -1,6 +1,6 @@
 """Echo · local English speaking and listening practice (backend)
 
-Run: double-click start.command, or `.venv/bin/python app.py`
+Run: double-click start.command (Mac) or start.bat (Windows), or `.venv/bin/python app.py`
 then open http://127.0.0.1:8765
 """
 from __future__ import annotations
@@ -17,6 +17,11 @@ import threading
 import time
 from contextlib import asynccontextmanager
 from pathlib import Path
+
+if sys.platform == "win32":
+    os.environ.setdefault("PYTHONUTF8", "1")
+    os.environ.setdefault("PYTHONIOENCODING", "utf-8")
+    os.environ.setdefault("HF_HUB_DISABLE_SYMLINKS_WARNING", "1")
 
 # Fast path for legacy `python app.py --transcribe <rel>`: avoid loading FastAPI or recordings.
 if __name__ == "__main__" and len(sys.argv) == 3 and sys.argv[1] == "--transcribe":
@@ -120,6 +125,9 @@ from backend.whisper_worker import (
     shutdown_worker,
     split_at_pauses,
     start_worker,
+    stt,
+    stt_backend,
+    stt_model_id,
     tpath,
     warmup,
     whisper_run,
@@ -169,7 +177,7 @@ async def _read_upload_limited(upload: UploadFile, max_bytes: int = MAX_UPLOAD_B
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    use_hf_mirror_if_needed()
+    use_hf_mirror_if_needed(stt_model_id())
     init_recordings()
     start_worker()
     try:
@@ -642,7 +650,8 @@ def api_status():
         "text_provider": text_provider,
         "lesson_error": lesson_err,
         "lexicon": lex_status(),
-        "morning": MORNING_PLIST.exists(),
+        "morning": MORNING_PLIST.exists() if sys.platform == "darwin" else False,
+        "platform": sys.platform,
     }
 
 
@@ -726,7 +735,7 @@ async def api_morning(req: Request):
 app.mount("/", StaticFiles(directory=ROOT / "static", html=True), name="static")
 
 if __name__ == "__main__":
-    use_hf_mirror_if_needed()
+    use_hf_mirror_if_needed(stt_model_id())
     init_recordings()
     start_worker()
     threading.Thread(target=warmup, daemon=True, name="echo-whisper-warmup").start()

@@ -617,6 +617,240 @@ class BackendTestCase(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stderr)
         self.assertEqual(r.stdout.strip(), "ok")
 
+    # ------------------------------------------------------------ Cross-platform Whisper & Windows support
+    def test_stt_backend_and_model_selection(self) -> None:
+        orig_cfg = config.CFG.get("stt_backend")
+        orig_faster = dict(whisper_worker._FASTER)
+        try:
+            with config.CFG_LOCK:
+                config.CFG["stt_backend"] = ""
+            whisper_worker._FASTER.update(model=None, device="", force_cpu=False)
+
+            with mock.patch("backend.config.sys.platform", "darwin"), mock.patch("backend.config.platform.machine", return_value="arm64"):
+                self.assertEqual(config.stt_backend(), "mlx")
+                self.assertEqual(whisper_worker.stt_model_id(), config.DEFAULT_CFG["whisper_model"])
+
+            with mock.patch("backend.config.sys.platform", "darwin"), mock.patch("backend.config.platform.machine", return_value="x86_64"):
+                self.assertEqual(config.stt_backend(), "faster")
+
+            with mock.patch("backend.config.sys.platform", "win32"), mock.patch("backend.config.platform.machine", return_value="AMD64"):
+                self.assertEqual(config.stt_backend(), "faster")
+                self.assertEqual(whisper_worker.stt_model_id(), config.DEFAULT_CFG["whisper_model_faster"])
+                self.assertEqual(whisper_worker.stt_model_id("cpu"), config.DEFAULT_CFG["whisper_model_faster_cpu"])
+                whisper_worker._FASTER["force_cpu"] = True
+                self.assertEqual(whisper_worker.stt_model_id(), config.DEFAULT_CFG["whisper_model_faster_cpu"])
+
+            with config.CFG_LOCK:
+                config.CFG["stt_backend"] = "faster"
+            with mock.patch("backend.config.sys.platform", "darwin"), mock.patch("backend.config.platform.machine", return_value="arm64"):
+                self.assertEqual(config.stt_backend(), "faster")
+        finally:
+            with config.CFG_LOCK:
+                config.CFG["stt_backend"] = orig_cfg
+            whisper_worker._FASTER.clear()
+            whisper_worker._FASTER.update(orig_faster)
+
+    def test_faster_whisper_stt_format_and_max_new_tokens(self) -> None:
+        import types
+
+        orig_faster = dict(whisper_worker._FASTER)
+        orig_whisper = dict(whisper_worker.WHISPER)
+        init_calls: list[tuple[str, str, str]] = []
+        transcribe_kwargs: list[dict] = []
+
+        class FakeWord:
+            def __init__(self, word: str, start: float, end: float, probability: float = 0.95):
+                self.word = word
+                self.start = start
+                self.end = end
+                self.probability = probability
+
+        class FakeSegment:
+            def __init__(self, text: str, start: float, end: float, words: list[FakeWord]):
+                self.text = text
+                self.start = start
+                self.end = end
+                self.words = words
+
+        class FakeWhisperModel:
+            def __init__(self, model_name: str, device: str = "cpu", compute_type: str = "int8"):
+                init_calls.append((model_name, device, compute_type))
+
+            def transcribe(
+                self,
+                audio_arr,
+                language: str = "en",
+                word_timestamps: bool = False,
+                condition_on_previous_text: bool = False,
+                vad_filter: bool = False,
+                initial_prompt: str | None = None,
+                max_new_tokens: int | None = None,
+            ):
+                transcribe_kwargs.append(
+                    {
+                        "language": language,
+                        "word_timestamps": word_timestamps,
+                        "condition_on_previous_text": condition_on_previous_text,
+                        "vad_filter": vad_filter,
+                        "initial_prompt": initial_prompt,
+                        "max_new_tokens": max_new_tokens,
+                    }
+                )
+                seg = FakeSegment(" Hello world", 0.0, 1.0, [FakeWord(" Hello", 0.0, 0.4, 0.9), FakeWord(" world", 0.5, 1.0, 0.98)])
+                return iter([seg]), {"language": "en"}
+
+        fake_mod = types.ModuleType("faster_whisper")
+        fake_mod.WhisperModel = FakeWhisperModel  # type: ignore[attr-defined]
+        samples = np.zeros(audio.SR, dtype=np.float32)
+
+        try:
+            whisper_worker._FASTER.update(model=None, device="", force_cpu=False)
+            whisper_worker.WHISPER.update(status="idle", error="", backend="", device="", compute_type="", model="", note="")
+            with mock.patch.dict(sys.modules, {"faster_whisper": fake_mod}), \
+                mock.patch("backend.whisper_worker.stt_backend", return_value="faster"), \
+                mock.patch("backend.whisper_worker._cuda_usable", return_value=(True, "")), \
+                mock.patch("backend.whisper_worker.use_hf_mirror_if_needed"):
+                out = whisper_worker.stt(samples, words=True, prompt="uh", max_tokens=24)
+
+            self.assertEqual(init_calls, [(config.DEFAULT_CFG["whisper_model_faster"], "cuda", "float16")])
+            self.assertEqual(len(transcribe_kwargs), 1)
+            self.assertEqual(transcribe_kwargs[0]["max_new_tokens"], 24)
+            self.assertEqual(transcribe_kwargs[0]["initial_prompt"], "uh")
+            self.assertTrue(transcribe_kwargs[0]["word_timestamps"])
+            self.assertEqual(out["text"], "Hello world")
+            self.assertEqual(len(out["segments"]), 1)
+            self.assertEqual(out["segments"][0]["words"][0]["word"], " Hello")
+            self.assertAlmostEqual(out["segments"][0]["words"][1]["probability"], 0.98)
+            self.assertEqual(whisper_worker.WHISPER["status"], "ready")
+            self.assertEqual(whisper_worker.WHISPER["backend"], "faster")
+            self.assertEqual(whisper_worker.WHISPER["device"], "cuda")
+            self.assertEqual(whisper_worker.WHISPER["compute_type"], "float16")
+            self.assertEqual(whisper_worker.WHISPER["model"], config.DEFAULT_CFG["whisper_model_faster"])
+        finally:
+            whisper_worker._FASTER.clear()
+            whisper_worker._FASTER.update(orig_faster)
+            whisper_worker.WHISPER.clear()
+            whisper_worker.WHISPER.update(orig_whisper)
+
+    def test_faster_whisper_cuda_fallback_on_load_and_transcribe_error(self) -> None:
+        import types
+
+        orig_faster = dict(whisper_worker._FASTER)
+        orig_whisper = dict(whisper_worker.WHISPER)
+        samples = np.zeros(audio.SR, dtype=np.float32)
+
+        class FakeSeg:
+            text = " cpu fallback works"
+            start = 0.0
+            end = 0.8
+            words = []
+
+        # Case 1: CUDA fails during WhisperModel() initialization
+        class FailOnCudaLoadModel:
+            def __init__(self, model_name: str, device: str = "cpu", compute_type: str = "int8"):
+                if device == "cuda":
+                    raise RuntimeError("cublas64_12.dll not found")
+                self.device = device
+
+            def transcribe(self, audio_arr, **kwargs):
+                return iter([FakeSeg()]), {}
+
+        # Case 2: CUDA loads fine, but lazy generator fails during iteration
+        class FailOnCudaIterModel:
+            def __init__(self, model_name: str, device: str = "cpu", compute_type: str = "int8"):
+                self.device = device
+
+            def transcribe(self, audio_arr, **kwargs):
+                if self.device == "cuda":
+                    def broken_gen():
+                        raise RuntimeError("CUDNN_STATUS_INTERNAL_ERROR")
+                        yield  # pragma: no cover
+
+                    return broken_gen(), {}
+                return iter([FakeSeg()]), {}
+
+        try:
+            for model_cls in (FailOnCudaLoadModel, FailOnCudaIterModel):
+                fake_mod = types.ModuleType("faster_whisper")
+                fake_mod.WhisperModel = model_cls  # type: ignore[attr-defined]
+                whisper_worker._FASTER.update(model=None, device="", force_cpu=False)
+                whisper_worker.WHISPER.update(status="idle", error="", backend="", device="", compute_type="", model="", note="")
+                with mock.patch.dict(sys.modules, {"faster_whisper": fake_mod}), \
+                    mock.patch("backend.whisper_worker.stt_backend", return_value="faster"), \
+                    mock.patch("backend.whisper_worker._cuda_usable", return_value=(True, "")), \
+                    mock.patch("backend.whisper_worker.use_hf_mirror_if_needed"):
+                    out = whisper_worker.stt(samples, words=False)
+
+                self.assertEqual(out["text"], "cpu fallback works")
+                self.assertTrue(whisper_worker._FASTER["force_cpu"])
+                self.assertEqual(whisper_worker.WHISPER["device"], "cpu")
+                self.assertEqual(whisper_worker.WHISPER["compute_type"], "int8")
+                self.assertEqual(whisper_worker.WHISPER["model"], config.DEFAULT_CFG["whisper_model_faster_cpu"])
+                self.assertIn("CUDA", whisper_worker.WHISPER["note"])
+        finally:
+            whisper_worker._FASTER.clear()
+            whisper_worker._FASTER.update(orig_faster)
+            whisper_worker.WHISPER.clear()
+            whisper_worker.WHISPER.update(orig_whisper)
+
+    def test_hf_mirror_status_platform_morning_and_selfcheck(self) -> None:
+        import httpx
+
+        orig_ep = os.environ.get("HF_ENDPOINT")
+        orig_cache = os.environ.get("HF_HUB_CACHE")
+        try:
+            hub = _TMP_PATH / "hf_hub"
+            cached = hub / "models--org--cached-model"
+            cached.mkdir(parents=True, exist_ok=True)
+            os.environ["HF_HUB_CACHE"] = str(hub)
+            os.environ.pop("HF_ENDPOINT", None)
+
+            # Cached model skips network check completely
+            with mock.patch("backend.config.httpx.head") as head_mock:
+                config.use_hf_mirror_if_needed("org/cached-model")
+                head_mock.assert_not_called()
+            self.assertNotIn("HF_ENDPOINT", os.environ)
+
+            # Uncached model with unreachable HF sets hf-mirror.com
+            with mock.patch("backend.config.httpx.head", side_effect=httpx.ConnectError("blocked")):
+                config.use_hf_mirror_if_needed("org/missing-model")
+            self.assertEqual(os.environ.get("HF_ENDPOINT"), "https://hf-mirror.com")
+        finally:
+            if orig_ep is None:
+                os.environ.pop("HF_ENDPOINT", None)
+            else:
+                os.environ["HF_ENDPOINT"] = orig_ep
+            if orig_cache is None:
+                os.environ.pop("HF_HUB_CACHE", None)
+            else:
+                os.environ["HF_HUB_CACHE"] = orig_cache
+
+        # /api/status exposes platform and structured whisper metadata
+        r = self.client.get("/api/status")
+        self.assertEqual(r.status_code, 200)
+        st = r.json()
+        self.assertEqual(st["platform"], sys.platform)
+        for key in ("status", "error", "backend", "device", "compute_type", "model", "note"):
+            self.assertIn(key, st["whisper"])
+
+        # /api/morning rejects non-macOS cleanly
+        with mock.patch("app.sys.platform", "win32"):
+            rm = self.client.post("/api/morning", json={"on": True})
+            self.assertEqual(rm.status_code, 400)
+            self.assertIn("macOS", rm.json()["error"])
+
+        # tools/selfcheck.py imports without FastAPI and masks home dir
+        code = (
+            "import sys; from pathlib import Path; "
+            "import tools.selfcheck as sc; "
+            "assert 'fastapi' not in sys.modules and 'uvicorn' not in sys.modules; "
+            "assert sc.shrink(str(Path.home() / 'demo')).startswith('~'); "
+            "print('ok')"
+        )
+        res = subprocess.run([sys.executable, "-c", code], cwd=str(ROOT), capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(res.stdout.strip(), "ok")
+
 
 if __name__ == "__main__":
     unittest.main()

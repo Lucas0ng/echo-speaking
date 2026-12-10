@@ -168,9 +168,11 @@ function settingsLearning(status) {
       ' · New words from ', h('b', { text: S.profile?.wordList === 'basic1000' ? 'Basic 1000' : 'words at my level' })),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: startEdit }, 'Change scores and levels'),
       S.prefs.guided ? h('button', { class: 'btn ghost', onclick: () => { delete S.prefs.guided; save(); setTab('today'); } }, 'Show the get-started list again') : null),
-    h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !!status?.morning, onchange: async e => {
-      const on = e.target.checked; msg.textContent = '…';
-      try { await post('/api/morning', { on }); msg.textContent = on ? 'Echo will open every day at 8:00.' : 'Turned off.'; }
-      catch (er) { e.target.checked = !on; msg.textContent = er.message; }
-    } }), 'Open Echo every morning at 8:00', msg));
+    !status?.platform || status.platform === 'darwin'
+      ? h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !!status?.morning, onchange: async e => {
+        const on = e.target.checked; msg.textContent = '…';
+        try { await post('/api/morning', { on }); msg.textContent = on ? 'Echo will open every day at 8:00.' : 'Turned off.'; }
+        catch (er) { e.target.checked = !on; msg.textContent = er.message; }
+      } }), 'Open Echo every morning at 8:00', msg)
+      : null);
 }

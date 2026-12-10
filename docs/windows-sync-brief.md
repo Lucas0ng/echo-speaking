@@ -1,3 +1,5 @@
+> **已作废（2026-12-10）**：Windows 版已直接合并回仓库根目录，与 Mac 共用 `app.py`、`backend/`、`static/` 和 `requirements.txt`，`windows/` 副本已移除。本文件仅留作历史记录。
+
 # 任务单：把 Windows 版同步到 Mac 版的新课程
 
 写给在 Windows 电脑上工作的 DeepSeek。写于 2026-11-15（台北时间），Mac 版当时在 main 的 `b41fa64`。

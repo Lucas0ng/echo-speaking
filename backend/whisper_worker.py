@@ -1,9 +1,12 @@
-"""Local MLX Whisper inference, collision-safe transcript paths, and background transcription queue."""
+"""Local Whisper inference (MLX on Apple Silicon, faster-whisper on Windows/other), transcript paths, and background queue."""
 from __future__ import annotations
 
 import atexit
+import gc
 import hashlib
+import inspect
 import json
+import os
 import queue
 import re
 import subprocess
@@ -26,6 +29,7 @@ from backend.config import (
     TRANS,
     atomic_write_text,
     safe_media,
+    stt_backend,
     use_hf_mirror_if_needed,
     whisper_model,
 )
@@ -34,7 +38,220 @@ TRANSCRIPT_V = 3  # 2: lines cut at pauses (split_at_pauses); 3: back-to-back re
 IDLE_BEFORE_BACKGROUND = 180  # seconds without live use before background transcription resumes
 
 MODEL_LOCK = threading.Lock()
-WHISPER = {"status": "idle", "error": ""}
+WHISPER = {"status": "idle", "error": "", "backend": "", "device": "", "compute_type": "", "model": "", "note": ""}
+_FASTER: dict = {"model": None, "device": "", "force_cpu": False}
+_DLL_HANDLES: list = []
+_ADDED_DLL_DIRS: set[str] = set()
+
+
+def stt_model_id(device: str = "") -> str:
+    b = stt_backend()
+    if b == "mlx":
+        return whisper_model("mlx")
+    eff_dev = "cpu" if (device == "cpu" or _FASTER.get("force_cpu")) else "cuda"
+    return whisper_model("faster", eff_dev)
+
+
+def _nvidia_dll_dirs() -> list[Path]:
+    found: list[Path] = []
+    seen: set[str] = set()
+    if sys.platform != "win32":
+        return found
+    for entry in sys.path:
+        base = Path(entry) / "nvidia"
+        if not base.is_dir():
+            continue
+        for folder in base.glob("*/bin"):
+            key = str(folder.resolve())
+            if key not in seen and folder.is_dir() and any(folder.glob("*.dll")):
+                seen.add(key)
+                found.append(folder)
+    return found
+
+
+def _add_nvidia_dlls() -> None:
+    """faster-whisper's CUDA build loads cuBLAS / cuDNN from the pip packages, which are not on PATH."""
+    for folder in _nvidia_dll_dirs():
+        s = str(folder)
+        if s not in _ADDED_DLL_DIRS:
+            try:
+                _DLL_HANDLES.append(os.add_dll_directory(s))
+                _ADDED_DLL_DIRS.add(s)
+            except (OSError, AttributeError):
+                pass
+        path_env = os.environ.get("PATH", "")
+        if s not in path_env.split(os.pathsep):
+            os.environ["PATH"] = s + os.pathsep + path_env
+
+
+def _vram_mib() -> int | None:
+    try:
+        out = subprocess.check_output(
+            ["nvidia-smi", "--query-gpu=memory.total", "--format=csv,noheader,nounits"],
+            text=True,
+            timeout=8,
+            stderr=subprocess.DEVNULL,
+        )
+        return int(out.strip().splitlines()[0].strip())
+    except Exception:
+        return None
+
+
+def _cuda_usable() -> tuple[bool, str]:
+    vram = _vram_mib()
+    if vram is not None and vram < 4096:
+        return False, f"GPU VRAM is {vram} MiB (under 4 GB); using CPU instead."
+    _add_nvidia_dlls()
+    try:
+        import ctranslate2
+
+        n = ctranslate2.get_cuda_device_count()
+    except Exception as e:
+        return False, f"CUDA library could not load ({type(e).__name__}: {e}); using CPU instead."
+    if n < 1:
+        return False, "No CUDA GPU detected; using CPU instead."
+    return True, ""
+
+
+def _drop_faster() -> None:
+    _FASTER["model"] = None
+    _FASTER["device"] = ""
+    gc.collect()
+
+
+def _remember_stt(backend: str, device: str, compute: str, model: str, note: str = "") -> None:
+    WHISPER.update(
+        status="ready",
+        error="",
+        backend=backend,
+        device=device,
+        compute_type=compute,
+        model=model,
+        note=note,
+    )
+
+
+def _faster_model():
+    if _FASTER.get("model") is not None:
+        return _FASTER["model"]
+    _add_nvidia_dlls()
+    from faster_whisper import WhisperModel
+
+    note = ""
+    if _FASTER.get("force_cpu"):
+        device, compute, note = "cpu", "int8", WHISPER.get("note") or "Using CPU."
+    else:
+        ok, why = _cuda_usable()
+        if ok:
+            device, compute = "cuda", "float16"  # Blackwell (RTX 50) rejects int8 in CTranslate2
+        else:
+            device, compute, note = "cpu", "int8", why
+    name = stt_model_id("cpu" if device == "cpu" else "cuda")
+    use_hf_mirror_if_needed(name)
+    WHISPER.update(status="loading", error="", backend="faster", device=device, compute_type=compute, model=name, note=note)
+    try:
+        model = WhisperModel(name, device=device, compute_type=compute)
+    except Exception as e:
+        if device != "cuda":
+            raise
+        _drop_faster()
+        _FASTER["force_cpu"] = True
+        device, compute = "cpu", "int8"
+        name = stt_model_id("cpu")
+        use_hf_mirror_if_needed(name)
+        note = f"Failed to load model on CUDA ({type(e).__name__}: {e}); switched to CPU."
+        WHISPER.update(status="loading", backend="faster", device=device, compute_type=compute, model=name, note=note)
+        model = WhisperModel(name, device=device, compute_type=compute)
+    _FASTER.update(model=model, device=device)
+    _remember_stt("faster", device, compute, name, note)
+    return model
+
+
+def _segments_to_dict(segments) -> dict:
+    segs, texts = [], []
+    for seg in segments:
+        words = []
+        for w in getattr(seg, "words", None) or []:
+            words.append(
+                {
+                    "word": w.word,
+                    "start": float(w.start),
+                    "end": float(w.end),
+                    "probability": float(getattr(w, "probability", 1.0) or 1.0),
+                }
+            )
+        text = seg.text or ""
+        segs.append({"text": text, "start": float(seg.start), "end": float(seg.end), "words": words})
+        if text.strip():
+            texts.append(text.strip())
+    return {"text": " ".join(texts), "segments": segs}
+
+
+def _stt_once(audio: np.ndarray, words: bool = False, prompt: str | None = None, max_tokens: int | None = None) -> dict:
+    backend = stt_backend()
+    if backend == "mlx":
+        import mlx_whisper
+
+        name = stt_model_id()
+        use_hf_mirror_if_needed(name)
+        if WHISPER["status"] != "ready":
+            WHISPER.update(status="loading", backend="mlx", device="mlx", compute_type="", model=name)
+        extra = {"sample_len": max_tokens} if max_tokens else {}
+        out = mlx_whisper.transcribe(
+            audio,
+            path_or_hf_repo=name,
+            language="en",
+            word_timestamps=words,
+            initial_prompt=prompt,
+            condition_on_previous_text=False,
+            verbose=None,
+            **extra,
+        )
+        _remember_stt("mlx", "mlx", "", name)
+        return out
+
+    model = _faster_model()
+    kwargs: dict = {
+        "language": "en",
+        "word_timestamps": words,
+        "condition_on_previous_text": False,
+        "vad_filter": False,
+    }
+    if prompt:
+        kwargs["initial_prompt"] = prompt
+    if max_tokens:
+        try:
+            params = inspect.signature(model.transcribe).parameters
+            if "max_new_tokens" in params:
+                kwargs["max_new_tokens"] = max_tokens
+        except (TypeError, ValueError):
+            pass
+    segments, _info = model.transcribe(audio, **kwargs)
+    return _segments_to_dict(segments)
+
+
+def stt(audio: np.ndarray, words: bool = False, prompt: str | None = None, max_tokens: int | None = None) -> dict:
+    """Transcribe 16 kHz mono float32 audio with the platform Whisper engine (MLX or faster-whisper)."""
+    audio = np.ascontiguousarray(audio, dtype=np.float32)
+    with MODEL_LOCK:
+        try:
+            return _stt_once(audio, words=words, prompt=prompt, max_tokens=max_tokens)
+        except Exception as e:
+            if stt_backend() == "faster" and _FASTER.get("device") == "cuda" and not _FASTER.get("force_cpu"):
+                _drop_faster()
+                _FASTER["force_cpu"] = True
+                WHISPER["note"] = f"CUDA transcription failed ({type(e).__name__}: {e}); switched to CPU."
+                try:
+                    return _stt_once(audio, words=words, prompt=prompt, max_tokens=max_tokens)
+                except Exception as e2:
+                    WHISPER["error"] = str(e2)[:300]
+                    if WHISPER["status"] != "ready":
+                        WHISPER["status"] = "error"
+                    raise
+            WHISPER["error"] = str(e)[:300]
+            if WHISPER["status"] != "ready":
+                WHISPER["status"] = "error"
+            raise
 
 
 def _trim_utf8(s: str, max_bytes: int) -> str:
@@ -81,15 +298,7 @@ def has_transcript(rel: str) -> bool:
 
 
 def whisper_text(samples: np.ndarray) -> str:
-    import mlx_whisper
-
-    res = mlx_whisper.transcribe(
-        samples,
-        path_or_hf_repo=whisper_model(),
-        language="en",
-        condition_on_previous_text=False,
-        verbose=None,
-    )
+    res = stt(samples, words=False)
     return " ".join(s["text"].strip() for s in res.get("segments", [])).strip()
 
 
@@ -111,19 +320,10 @@ def split_at_pauses(sent: dict, audio: np.ndarray, transcribe) -> list[dict]:
 
 def transcribe_file_inproc(rel: str) -> None:
     """Runs in a dedicated subprocess (backend.transcribe) so batch work never blocks live STT."""
-    import mlx_whisper
-
-    use_hf_mirror_if_needed()
+    use_hf_mirror_if_needed(stt_model_id())
     p = safe_media(rel)
     audio = decode_audio(p)
-    res = mlx_whisper.transcribe(
-        audio,
-        path_or_hf_repo=whisper_model(),
-        language="en",
-        word_timestamps=True,
-        condition_on_previous_text=False,
-        verbose=None,
-    )
+    res = stt(audio, words=True)
     sents, _ = drop_repeats([part for st in to_sentences(res) for part in split_at_pauses(st, audio, whisper_text)])
     data = {"file": rel, "v": TRANSCRIPT_V, "duration": round(len(audio) / SR, 2), "sentences": sents, "created": time.time()}
     atomic_write_text(_hashed_tpath(rel), json.dumps(data, ensure_ascii=False))
@@ -198,34 +398,9 @@ atexit.register(shutdown_worker)
 
 
 def whisper_run(audio: np.ndarray, words: bool = False, prompt: str | None = None, max_tokens: int | None = None) -> dict:
-    import mlx_whisper
-
-    # Free any background Whisper subprocess before running live inference on Apple Silicon unified memory.
+    # Free any background Whisper subprocess before running live inference (saves Apple Silicon unified memory and GPU VRAM).
     mark_active(preempt_all=True)
-    extra = {"sample_len": max_tokens} if max_tokens else {}
-
-    with MODEL_LOCK:
-        if WHISPER["status"] != "ready":
-            WHISPER["status"] = "loading"
-        try:
-            out = mlx_whisper.transcribe(
-                audio,
-                path_or_hf_repo=whisper_model(),
-                language="en",
-                word_timestamps=words,
-                initial_prompt=prompt,
-                condition_on_previous_text=False,
-                verbose=None,
-                **extra,
-            )
-            WHISPER["status"] = "ready"
-            WHISPER["error"] = ""
-            return out
-        except Exception as e:
-            WHISPER["error"] = str(e)[:300]
-            if WHISPER["status"] != "ready":
-                WHISPER["status"] = "error"
-            raise
+    return stt(audio, words=words, prompt=prompt, max_tokens=max_tokens)
 
 
 def _transcribe_file(prio: int, rel: str) -> None:
@@ -236,6 +411,8 @@ def _transcribe_file(prio: int, rel: str) -> None:
         stdout=subprocess.DEVNULL,
         stderr=subprocess.PIPE,
         text=True,
+        encoding="utf-8",
+        errors="replace",
     )
     with QUEUE_LOCK:
         JOB_STATE[rel] = "running"
@@ -302,7 +479,7 @@ def start_worker() -> None:
 
 def warmup() -> None:
     try:
-        use_hf_mirror_if_needed()
+        use_hf_mirror_if_needed(stt_model_id())
         whisper_run(np.zeros(SR, dtype=np.float32))
     except Exception as e:
         WHISPER["error"] = str(e)[:300]

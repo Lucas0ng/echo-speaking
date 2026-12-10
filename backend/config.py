@@ -4,8 +4,10 @@ from __future__ import annotations
 import csv
 import json
 import os
+import platform
 import re
 import shutil
+import sys
 import threading
 import time
 from pathlib import Path
@@ -43,7 +45,10 @@ for _d in (DATA, TRANS, RECS, AI_CACHE, MEDIA_CACHE, TTS_CACHE, LOOKUP_CACHE):
 
 DEFAULT_CFG = {
     "media_dir": "~/Downloads/回声课程音频",
+    "stt_backend": "",
     "whisper_model": "mlx-community/whisper-large-v3-turbo",
+    "whisper_model_faster": "dropbox-dash/faster-whisper-large-v3-turbo",
+    "whisper_model_faster_cpu": "Systran/faster-whisper-small",
     "text_provider": "deepseek",
     "stt_engine": "local",
     "providers": {
@@ -88,25 +93,39 @@ def atomic_write_bytes(path: Path, data: bytes, mode: int | None = None) -> None
     tmp = path.parent / f".{path.name}.{os.getpid()}.{threading.get_ident()}.{time.time_ns()}.tmp"
     try:
         if mode is not None:
-            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, mode)
+            flags = os.O_WRONLY | os.O_CREAT | os.O_TRUNC | getattr(os, "O_BINARY", 0)
+            fd = os.open(tmp, flags, mode)
+            fd_owned = True
             try:
-                os.chmod(tmp, mode)
+                try:
+                    os.chmod(tmp, mode)
+                except OSError:
+                    pass
                 with os.fdopen(fd, "wb") as f:
+                    fd_owned = False
                     f.write(data)
                     f.flush()
                     os.fsync(f.fileno())
             except BaseException:
-                try:
-                    os.close(fd)
-                except OSError:
-                    pass
+                if fd_owned:
+                    try:
+                        os.close(fd)
+                    except OSError:
+                        pass
                 raise
         else:
             with open(tmp, "wb") as f:
                 f.write(data)
                 f.flush()
                 os.fsync(f.fileno())
-        os.replace(tmp, path)
+        for attempt in range(4 if sys.platform == "win32" else 1):
+            try:
+                os.replace(tmp, path)
+                break
+            except PermissionError:
+                if attempt >= 3:
+                    raise
+                time.sleep(0.02 * (attempt + 1))
     except BaseException:
         tmp.unlink(missing_ok=True)
         raise
@@ -246,17 +265,34 @@ def media_dir() -> Path:
         return Path(CFG["media_dir"]).expanduser()
 
 
-def whisper_model() -> str:
+def stt_backend() -> str:
+    """Select the local Whisper engine: 'mlx' on Apple Silicon Mac, 'faster' on Windows and other platforms."""
     with CFG_LOCK:
-        return str(CFG["whisper_model"])
+        chosen = str(CFG.get("stt_backend") or "").strip().lower()
+    if chosen in ("mlx", "faster"):
+        return chosen
+    if sys.platform == "darwin" and platform.machine() == "arm64":
+        return "mlx"
+    return "faster"
 
 
-def use_hf_mirror_if_needed() -> None:
+def whisper_model(backend: str | None = None, device: str = "") -> str:
+    b = backend or stt_backend()
+    with CFG_LOCK:
+        if b == "mlx":
+            return str(CFG.get("whisper_model") or DEFAULT_CFG["whisper_model"])
+        if device == "cpu":
+            return str(CFG.get("whisper_model_faster_cpu") or DEFAULT_CFG["whisper_model_faster_cpu"])
+        return str(CFG.get("whisper_model_faster") or DEFAULT_CFG["whisper_model_faster"])
+
+
+def use_hf_mirror_if_needed(model_id: str | None = None) -> None:
     """The Whisper model downloads from Hugging Face on first use; where unreachable, fall back to hf-mirror.com."""
     if os.environ.get("HF_ENDPOINT"):
         return
+    repo = model_id or whisper_model()
     hub = Path(os.environ.get("HF_HUB_CACHE") or Path(os.environ.get("HF_HOME") or "~/.cache/huggingface") / "hub").expanduser()
-    if (hub / ("models--" + whisper_model().replace("/", "--"))).exists():
+    if (hub / ("models--" + repo.replace("/", "--"))).exists():
         return
     try:
         try:

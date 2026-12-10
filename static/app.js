@@ -38,16 +38,20 @@ const ymd = d => d.getFullYear() + '-' + z2(d.getMonth() + 1) + '-' + z2(d.getDa
 const today = () => ymd(new Date());
 const fmt = s => (isFinite(s) ? z2(Math.floor(s / 60)) + ':' + z2(Math.floor(s % 60)) : '--:--');
 const esc = s => String(s ?? '');
+const IS_MAC = /Mac|iPhone|iPad/.test(navigator.platform || '');
+const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl';
 
 /* ================= api ================= */
 async function api(path, opts = {}) {
   let r;
   try { r = await fetch(path, opts); }
   catch {
-    // the Mac app (Kaikou.swift) restarts a stopped server by itself; start.command runs it in a terminal window
+    // the Mac app (Kaikou.swift) restarts a stopped server by itself; start.command / start.bat runs it in a console window
     throw new Error(window.webkit?.messageHandlers?.kaikou
       ? 'The background service stopped. Echo is restarting it. Wait about 15 seconds and try again.'
-      : 'Cannot reach the local service. Make sure the Echo terminal window is still open.');
+      : IS_MAC
+        ? 'Cannot reach the local service. Make sure the Echo terminal window is still open.'
+        : 'Cannot reach the local service. Make sure the start.bat window is still open (if closed, double-click start.bat again).');
   }
   let j = null; try { j = await r.json(); } catch {}
   if (!r.ok) throw new Error(j?.error || ('Request failed (' + r.status + ')'));
@@ -301,7 +305,9 @@ const Rec = {
     if (this.mr) { this.mr.stop(); await this.done; }
     if (!this.stream || !this.stream.active) {
       try { this.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } }); }
-      catch { throw new Error('Cannot use the microphone. Allow the microphone in the address bar, and in System Settings > Privacy & Security > Microphone.'); }
+      catch { throw new Error(IS_MAC
+        ? 'Cannot use the microphone. Allow the microphone in the address bar, and in System Settings > Privacy & Security > Microphone.'
+        : 'Cannot use the microphone. Allow the microphone in the address bar, and in Windows Settings > Privacy & security > Microphone.'); }
     }
     stopEverything();
     const mime = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm'].find(m => window.MediaRecorder?.isTypeSupported?.(m));
@@ -989,11 +995,11 @@ async function renderMine() {
       h('button', { class: 'btn', onclick: () => { MY.paste = { title: '', text: '' }; renderMine(); } }, 'Paste text…'),
       MY.busy ? h('span', { class: 'thinking', text: 'Adding…' }) : null,
       h('span', { class: 'grow' }),
-      h('button', { class: 'btn ghost', onclick: async () => { try { await post('/api/materials/reveal', {}); } catch (e) { alertBox(e.message); } } }, 'Open folder in Finder'),
+      h('button', { class: 'btn ghost', onclick: async () => { try { await post('/api/materials/reveal', {}); } catch (e) { alertBox(e.message); } } }, IS_MAC ? 'Open folder in Finder' : 'Open folder in Explorer'),
       h('button', { class: 'btn ghost', onclick: async () => { await loadMine(); renderMine(); } }, 'Refresh'),
       file));
     if (MY.paste) frag.push(minePaste());
-    frag.push(h('p', { class: 'hint', text: 'You can also drop files or folders straight into this folder and press Refresh. Move files between folders in Finder.' }));
+    frag.push(h('p', { class: 'hint', text: 'You can also drop files or folders straight into this folder and press Refresh. Move files between folders in ' + (IS_MAC ? 'Finder.' : 'Explorer.') }));
     if (MY.err) frag.push(h('p', { class: 'err', text: MY.err }));
     const folders = ['', ...MY.folders];
     if (MY.folder != null && MY.folder !== IELTS && !folders.includes(MY.folder)) MY.folder = null;
@@ -1479,7 +1485,9 @@ const pronScoreText = s => (s ? s.ok + '/' + s.n : '0/0');
 const pronWrongText = it => 'You needed ' + it.word + ', it sounded like ' + (it.heard || it.partner);
 function pronVoiceNote() {
   if (pronVoices().length >= 2) return null;
-  return h('div', { class: 'notice' }, h('p', { class: 'hint warn', text: 'Your system has fewer than 2 English voices, so listening practice works less well. Download more in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices (one or two each of American, British and Australian)' }));
+  return h('div', { class: 'notice' }, h('p', { class: 'hint warn', text: IS_MAC
+    ? 'Your system has fewer than 2 English voices, so listening practice works less well. Download more in System Settings > Accessibility > Spoken Content > System Voice > Manage Voices (one or two each of American, British and Australian), or turn on Bailian voice in Settings.'
+    : 'Your system has fewer than 2 English voices, so listening practice works less well. Add English speech voices in Windows Settings > Time & language > Speech, or turn on Bailian voice in Settings.' }));
 }
 function pronStartTest() {
   PR.view = 'test'; PR.rounds = pronTestRounds(); PR.testRound = 0; PR.testItems = []; PR.testTok++;
@@ -1870,7 +1878,7 @@ function renderChat() {
     frag.push(box);
   }
   if (CHAT.started) {
-    const ta = h('textarea', { id: 'chatInput', placeholder: 'Tap Speak to record, or type. Press ⌘ + Enter to send.' });
+    const ta = h('textarea', { id: 'chatInput', placeholder: 'Tap Speak to record, or type. Press ' + MOD_KEY + ' + Enter to send.' });
     ta.value = CHAT.draft; ta.oninput = () => { CHAT.draft = ta.value; };
     ta.addEventListener('keydown', e => { if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); sendChat(ta.value); } });
     const mineCount = CHAT.view.filter(v => v.role === 'me').length;
@@ -2287,8 +2295,12 @@ async function renderSettings() {
   }
   // whisper / transcripts
   const pct = STATUS.lessons ? Math.round(STATUS.ielts_transcribed / STATUS.lessons * 100) : 0;
+  const w = STATUS.whisper || {};
+  const sttLine = [w.backend, w.device && w.device !== w.backend ? w.device : '', w.compute_type, w.model].filter(Boolean).join(' · ');
   frag.push(h('div', { class: 'prov' }, h('h3', { text: 'Subtitles made on this computer' }),
-    h('p', { class: 'hint', text: 'IELTSCast subtitles ready: ' + STATUS.ielts_transcribed + ' / ' + STATUS.lessons + '. ' + STATUS.queue + ' more in the queue.' + (STATUS.whisper?.error ? ' Latest error: ' + STATUS.whisper.error : '') }),
+    sttLine ? h('p', { class: 'hint mono', text: 'Local Whisper: ' + sttLine }) : null,
+    w.note ? h('p', { class: 'hint warn', text: w.note }) : null,
+    h('p', { class: 'hint', text: 'IELTSCast subtitles ready: ' + STATUS.ielts_transcribed + ' / ' + STATUS.lessons + '. ' + STATUS.queue + ' more in the queue.' + (w.error ? ' Latest error: ' + w.error : '') }),
     h('div', { class: 'progress' }, h('i', { style: 'width:' + pct + '%' })),
     h('div', { class: 'row' }, h('button', { class: 'btn', onclick: async () => { const r = await post('/api/transcribe_all', {}); alertBox(r.queued + ' files added. They are made slowly in the background.'); renderSettings(); } }, 'Make subtitles for all lessons'))));
   // speech recognition engine
@@ -2338,7 +2350,9 @@ async function renderSettings() {
     h('p', { class: 'hint', text: 'When it is on, it uses your Bailian key and costs about ¥1 per 10,000 characters. Fixed sentences go online only the first time.' }),
     h('label', {}, 'System voice (used when Bailian is off)', vsel),
     h('label', {}, h('span', {}, 'Speaking speed ', rv), h('input', { type: 'range', min: 0.6, max: 1.2, step: 0.05, value: S.prefs.ttsRate, oninput: e => { S.prefs.ttsRate = +e.target.value; rv.textContent = (+e.target.value).toFixed(2) + '×'; }, onchange: save })),
-    h('p', { class: 'hint', text: 'For a more natural system voice: open System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, download an English voice such as Ava (Premium) or Zoe (Premium), then choose it here.' }),
+    h('p', { class: 'hint', text: IS_MAC
+      ? 'For a more natural system voice: open System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, download an English voice such as Ava (Premium) or Zoe (Premium), then choose it here.'
+      : 'For more system voices on Windows: open Settings > Time & language > Speech and add English voices, or turn on Bailian voice above.' }),
     ttsMsg));
   root.replaceChildren(...frag);
 }
@@ -2350,7 +2364,7 @@ async function renderSettings() {
     LESSONS = ls.lessons; N = LESSONS.length; STATUS = st; LESSON_ERR = ls.error || '';
     await Promise.all([
       api('/api/state').then(d => { for (const k of ['days', 'lessons', 'srs', 'cards', 'errs', 'pron', 'shadow', 'repairs', 'chatTasks', 'rb', 'words', 'wmeta', 'profile', 'dict', 'redo']) if (d[k]) S[k] = d[k]; Object.assign(S.prefs, d.prefs || {}); stateLoaded = true; })
-        .catch(e => alertBox('Could not load your earlier progress (' + e.message + '). This session will not be saved. Press ⌘R to reload.')),
+        .catch(e => alertBox('Could not load your earlier progress (' + e.message + '). This session will not be saved. Press ' + MOD_KEY + '+R to reload.')),
       loadRecs()]);
   } catch (e) { $('#view-today').replaceChildren(h('p', { class: 'err', text: e.message })); return; }
   // 新课程和定位题库先载入完，再画顶栏和「今天」页。

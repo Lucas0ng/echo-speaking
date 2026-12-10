@@ -104,7 +104,7 @@ function guideMicBody() {
   }
   const msg = h('p', { class: 'hint' });
   if (GUIDE.micOk === true) msg.textContent = 'The microphone works.';
-  else if (typeof GUIDE.micOk === 'string') msg.textContent = 'The microphone could not open: ' + GUIDE.micOk + '. Allow Echo in System Settings › Privacy & Security › Microphone.';
+  else if (typeof GUIDE.micOk === 'string') msg.textContent = 'The microphone could not open: ' + GUIDE.micOk + ((typeof IS_MAC === 'undefined' || IS_MAC) ? '. Allow Echo in System Settings › Privacy & Security › Microphone.' : '. Allow microphone access in Windows Settings › Privacy & security › Microphone.');
   const test = h('button', { class: 'btn' }, 'Test microphone');
   test.onclick = async () => {
     try {

@@ -1,8 +1,6 @@
 # Windows 版方案（草稿）
 
-> **状态（2026-10-26）：第一期已合入，放在仓库的 `windows/` 文件夹，是一份独立副本；根目录的 Mac 版不动。** 下面 §1–§8 是当初的方案，记录见 §9。
-> 用户的决定：Windows 版单独一个文件夹，Mac 端保持原样；Windows 用新图标（墨色底 + 三根音柱），Mac 保留陶土橙图标。
-> 读者是接手的 AI 会话：先读本文件，再读 `app.py` 里下面点名的函数。行号会漂移，以函数名为准（写本文时基于 main `2a77ea3`）。
+> **状态（2026-12-10）：Windows 版已合并回根目录，Mac 与 Windows 共用一套 `app.py`、`backend/`、`static/` 和带环境标记的 `requirements.txt`，不再维护独立的 `windows/` 副本。** 下面 §1–§8 是当初的方案，记录见 §9。
 
 ## 0. 一句话
 
@@ -142,3 +140,8 @@ def stt(audio: np.ndarray, words: bool = False, prompt: str | None = None) -> di
 - 2026-10-26：Windows 版代码由用户在 Windows 机器上做好（zip），Claude 审查后合入 `windows/`。合入时修了：`guide.js` 和 `app.js` 重复声明全局 `KEY`，页面直接报 SyntaxError 打不开；连不上服务的提示改成指向 start.bat；Mac 上自定义的 `whisper_model` 继续生效；DeepSeek 控制台链接改回 platform.deepseek.com；自检加 30 秒真实课程音频计时。
 - Mac 上实测：新的 `stt()` 走 mlx，和旧代码逐词、逐时间戳一致。faster-whisper / CUDA 路径还没在真 Windows 上验证（§5.3 手测清单未做）。
 - 维护：`windows/` 是整份副本，Mac 版以后改功能，Windows 版不会自动跟上，需要手动同步。
+- 2026-12-10：用户决定将 Windows 版合并回根目录，彻底消除双份漂移。已完成：
+  - `backend/whisper_worker.py` 和 `backend/config.py` 统一支持 `mlx`（Apple Silicon Mac）与 `faster`（Windows/其他平台，含 NVIDIA DLL 路径注入、RTX 50 `float16`、短句 `max_new_tokens` 截断和 CUDA 失败自动退回 CPU），前台转写和后台 `backend.transcribe` 子进程均走同一入口；`atomic_write_bytes` 增加了 Windows `O_BINARY` 和 `os.replace` 瞬时占用重试。
+  - 根目录合并 `requirements.txt`（环境标记区分 `mlx-whisper` / `faster-whisper` / `nvidia-*`），移入 `start.bat`、`下载课程.bat`、`自检.bat`（均保持 CRLF）和适配新后端的 `tools/selfcheck.py`，移除重复的 `windows/` 目录；保留 Mac 原有脚本、`mac/` 外壳和陶土橙图标。
+  - 前端自动适配 Mac / Windows 文案（连接提示、Finder/Explorer、`⌘`/`Ctrl`、系统语音指引），设置页展示当前本机 Whisper 后端/设备/模型，并在非 macOS 隐藏 8:00 `launchd` 开关。
+  - Mac 端全套单元测试（含 mocked `faster-whisper`、`max_new_tokens` 和 CUDA→CPU 自动退回）全通过；真机 NVIDIA CUDA 加载待在 RTX 2070 Super 上跑 `自检.bat` + `start.bat` 实测确认。

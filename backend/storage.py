@@ -6,6 +6,7 @@ import json
 import re
 import secrets
 import sqlite3
+import sys
 import threading
 import time
 from pathlib import Path
@@ -276,7 +277,8 @@ def write_state(body: dict) -> None:
             BACKUPS.mkdir(parents=True, exist_ok=True)
             STATE_PATH.replace(BACKUPS / f"progress-unreadable-{int(time.time())}.json")
         if cur and state_size(cur) >= 10 and state_size(body) < state_size(cur) * 0.5:
-            raise HTTPException(409, "This save would lose more than half of your progress, so it was refused. Reload the page (⌘R).")
+            reload_key = "⌘R" if sys.platform == "darwin" else "Ctrl+R"
+            raise HTTPException(409, f"This save would lose more than half of your progress, so it was refused. Reload the page ({reload_key}).")
         if cur is not None:
             state_backup()
         atomic_write_text(STATE_PATH, json.dumps(body, ensure_ascii=False))

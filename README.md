@@ -1,6 +1,6 @@
 # Echo
 
-一个全英文的英语口语和听力练习软件，跑在你自己的 Mac 上。
+一个全英文的英语口语和听力练习软件，跑在你自己的 Mac 或 Windows 电脑上。
 
 **整个软件只有英文**：界面、讲解、AI 的回复都是简单英语，不显示中文，也不给翻译。看不懂的词在侧栏的查词框或「Words」页里查，它用最常用的词重新解释；还不懂就点 Simpler，换更简单的说法、一段小对话，或者和你已经会的词比一比。
 
@@ -46,14 +46,14 @@
 ## 需要什么
 
 - **纸和笔**：听写先手写在纸上，再把写下的内容打进去比对；每天的新词也先在纸上写下这个词和你自己的一句话。
-- **Apple 芯片的 Mac**（M1 及以后），macOS 12 以上。语音转文字用本机 Whisper（MLX），不联网。
-- 约 5GB 磁盘：Whisper 模型约 1.6GB，雅思课程音频约 1GB，词典约 150MB，再加 Python 环境。第一次启动时会自动下载 CMUdict 和 CEFR 词表、建好查词用的本地词库（约 1 分钟）。
-- Chrome 浏览器（也可以自己打包成 Mac App，见下文）。
+- **电脑**：
+  - **Mac**：Apple 芯片（M1 及以后），macOS 12 以上，本机语音转文字用 MLX Whisper（不联网）。
+  - **Windows**：Windows 10/11 64 位，本机语音转文字用 faster-whisper（有 ≥ 4GB 显存 NVIDIA 显卡时自动走 CUDA `float16`，否则自动退回 CPU `int8`）。
+- 约 5–6GB 磁盘：Whisper 模型约 1.6GB（Windows 含 CUDA 运行库约 1GB），雅思课程音频约 1GB，英文词库约 7MB，再加 Python 环境。第一次启动时会自动下载 CMUdict 和 CEFR 词表、建好查词用的本地词库（约 1 分钟）。
+- Chrome 或 Edge 浏览器（Mac 也可以自己打包成 Mac App，见下文）。
 - **DeepSeek API key（必需）**：查词卡片、句型讲解、点评、听写出题和 AI 对话都靠它。在 [platform.deepseek.com](https://platform.deepseek.com) 注册、充值几块钱、创建 key。按量付费，每天练 15 分钟大约 ¥0.1–0.3。也可以改用智谱 GLM。
-- **阿里云百炼 API key（可选）**：朗读示范句用百炼的 Qwen-Audio 语音合成（每句只合成一次，存在本机），不填就用系统自带的声音；听写时几个美音嗓音轮流读；「AI 听发音」用 Qwen-Omni 听你的录音点评发音。不填，其他功能照常用。
+- **阿里云百炼 API key（可选）**：朗读示范句用百炼的 Qwen-Audio 语音合成（每句只合成一次，存在本机），不填就用系统自带的声音；听写和发音听辨时多个英文嗓音轮流读；「AI 听发音」用 Qwen-Omni 听你的录音点评发音。不填，其他功能照常用。
 - **DeepSeek 语音识别（可选，设置里打开）**：短句识别从本机的约 4 秒降到 1–2 秒；失败时自动退回本机 Whisper。
-
-**Windows 版**在 [`windows/`](windows/) 文件夹，安装方法见[那里的 README](windows/README.md)。
 
 ## 安装
 
@@ -65,13 +65,17 @@
    git clone https://github.com/Lucas0ng/echo-speaking.git
    ```
 
-   也可以在本页点 **Code › Download ZIP** 后解压。用 ZIP 的话，第一次要**右键点 `start.command` › 打开**（macOS 会先拦一下网上下载的脚本）。
+   也可以在本页点 **Code › Download ZIP** 后解压。Mac 上用 ZIP 的话，第一次要**右键点 `start.command` › 打开**（macOS 会先拦一下网上下载的脚本）。
 
-2. 双击 **`start.command`**。第一次会装好 uv 和 Python 依赖（几分钟，只需一次），然后浏览器自动打开 http://127.0.0.1:8765 。
-3. 双击 **`下载课程.command`**：从 IELTSCast 官方播客源下载雅思跟读音频（约 1GB，可以中途关掉，下次接着下）和离线词典。下完后关掉 start.command 的窗口，再双击它重新打开。没下到也不影响口语课、听写和查词，跟读可以先用自己的音频。
+2. 启动软件：
+   - **Mac**：双击 **`start.command`**。
+   - **Windows**：双击 **`start.bat`**。
+
+   第一次会装好 uv 和 Python 3.12 依赖（几分钟，只需一次；官方源慢会自动换清华镜像），然后浏览器自动打开 http://127.0.0.1:8765 。
+3. 下载雅思跟读音频（可选）：Mac 双击 **`下载课程.command`**，Windows 双击 **`下载课程.bat`**。从 IELTSCast 官方播客源下载雅思跟读音频（约 1GB，可以中途关掉，下次接着下）。下完后刷新页面即可生效。没下到也不影响口语课、听写、AI 对话和查词，跟读可以先用自己的音频。
 4. 先填英语成绩定级，再照「Today」页的「Get started」清单做：填 API key、允许麦克风、录一段基准录音。
 
-第一次转写时会自动下载 Whisper 模型；连不上 Hugging Face 时自动改用 hf-mirror.com 镜像。课程的逐句字幕会在你不练习的时候后台逐集生成。
+第一次转写时会自动下载 Whisper 模型；连不上 Hugging Face 时自动改用 hf-mirror.com 镜像。课程的逐句字幕会在你不练习的时候后台逐集生成。Windows 上如果怀疑显卡或识别有问题，可以双击 **`自检.bat`** 检查 CUDA / CPU 状态并把结果写入 `selfcheck.log`（不含 API key）；设置页的「Subtitles made on this computer」也会显示当前本机 Whisper 用的后端、设备和模型。
 
 ### 打包成 Mac App（可选）
 
@@ -107,7 +111,7 @@
 - [CMUdict](https://github.com/cmusphinx/cmudict)（BSD）：美式音标
 - [CEFR-J Vocabulary Profile 1.5 和 Octanove C1/C2 Vocabulary Profile](https://github.com/openlanguageprofiles/olp-en-cefrj)：词的 CEFR 级别（运行时下载，不放进仓库）
 - [ECDICT](https://github.com/skywind3000/ECDICT)（MIT）：词形还原
-- [Whisper](https://github.com/openai/whisper) 和 [mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper)：本机语音识别
+- [Whisper](https://github.com/openai/whisper)、[mlx-whisper](https://github.com/ml-explore/mlx-examples/tree/main/whisper) 和 [faster-whisper](https://github.com/SYSTRAN/faster-whisper)：本机语音识别
 - IELTSCast：雅思跟读的课程音频
 - [NGSL-Spoken](https://newgeneralservicelist.com/ngsl-spoken)（Browne, C. & Culligan, B.，CC BY-SA 4.0）：新课程的用词范围，见 [`tools/wordlists/`](tools/wordlists/README.md)
 
