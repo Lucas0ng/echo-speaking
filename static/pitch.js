@@ -38,13 +38,13 @@ function pitchEnd(points) {
   const slope = sxx ? (sxy / sxx) * 0.3 : 0; // semitones over the 0.3-wide tail
   return { slope: Math.round(slope * 10) / 10, dir: slope > 2 ? 'rise' : slope < -2 ? 'fall' : 'flat' };
 }
-const PITCH_DIR = { rise: '上扬 ↗', fall: '下降 ↘', flat: '持平 →' };
+const PITCH_DIR = { rise: 'rising ↗', fall: 'falling ↘', flat: 'flat →' };
 /* One line for the learner comparing sentence endings, or null when either side has too little voiced speech. */
 function pitchVerdict(orig, mine) {
   const a = pitchEnd(orig), b = pitchEnd(mine);
   if (!a || !b) return null;
   const same = a.dir === b.dir;
-  return { same, text: '句末：原声' + PITCH_DIR[a.dir] + '，你' + PITCH_DIR[b.dir] + (same ? '，一致。' : '，不一样，再听一遍原声的结尾。') };
+  return { same, text: 'Sentence end: original ' + PITCH_DIR[a.dir] + ', you ' + PITCH_DIR[b.dir] + (same ? '. Same.' : '. Different. Listen to the end of the original again.') };
 }
 
 /* ---------- 每句跟读分数 ---------- */

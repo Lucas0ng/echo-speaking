@@ -1,11 +1,11 @@
 'use strict';
-/* 最小对立对：中国学习者最常混的英语音（可懂度影响最大的那些）。pron.js 用它出诊断题和练习。 */
+/* 最小对立对：学习者最常混的英语音（可懂度影响最大的那些）。pron.js 用它出诊断题和练习。 */
 const CONTRASTS = [
   {
     id: 'th-s',
     label: '/θ/ – /s/',
-    zh: 'th 读成 s',
-    tip_zh: '舌尖轻轻伸到上下齿之间，留一条缝，只吹气不振动声带；不要用舌头顶住上齿龈发 s。',
+    zh: 'th said as s',
+    tip: 'Put the tip of your tongue lightly between your teeth and blow air out. Do not use your voice. Do not press your tongue behind your top teeth, like an s.',
     pairs: [
       ['think', 'sink'],
       ['thick', 'sick'],
@@ -21,8 +21,8 @@ const CONTRASTS = [
   {
     id: 'dh-d',
     label: '/ð/ – /d/',
-    zh: 'th 读成 d',
-    tip_zh: '舌尖同样轻放在上下齿之间，让声带振动、气流从缝隙挤出；不要像 d 那样用舌尖顶住上齿龈把气憋住。',
+    zh: 'th said as d',
+    tip: 'Put your tongue lightly between your teeth, use your voice, and let the air squeeze through the gap. Do not block the air behind your top teeth, like a d.',
     pairs: [
       ['they', 'day'],
       ['then', 'den'],
@@ -37,8 +37,8 @@ const CONTRASTS = [
   {
     id: 'v-w',
     label: '/v/ – /w/',
-    zh: 'v 读成 w',
-    tip_zh: '上齿轻触下唇内侧，声带振动，让气流从唇齿缝隙摩擦出来；不要像 w 那样把双唇收圆。',
+    zh: 'v said as w',
+    tip: 'Touch your top teeth to your lower lip, use your voice, and let the air rub through. Do not round your lips, like a w.',
     pairs: [
       ['vest', 'west'],
       ['vine', 'wine'],
@@ -54,8 +54,8 @@ const CONTRASTS = [
   {
     id: 'ee-i',
     label: '/iː/ – /ɪ/',
-    zh: '长音 i 读成短音',
-    tip_zh: '舌前部抬到接近硬腭，嘴角向两边展开，保持紧张并拉长；不要发成短而松的 ɪ。',
+    zh: 'Long ee said as short i',
+    tip: 'Raise the front of your tongue and spread your lips wide. Hold it tight and long. Do not make the short, relaxed ɪ sound.',
     pairs: [
       ['sheep', 'ship'],
       ['feel', 'fill'],
@@ -71,8 +71,8 @@ const CONTRASTS = [
   {
     id: 'ae-e',
     label: '/æ/ – /e/',
-    zh: 'æ 读成 e',
-    tip_zh: '嘴张大到能放下两指，舌位压低并靠前，嘴角微展；不要像 e 那样把下巴抬高、嘴收窄。',
+    zh: 'æ said as e',
+    tip: 'Open your mouth wide, about two fingers. Keep your tongue low and forward. Do not lift your jaw and narrow your mouth, like an e.',
     pairs: [
       ['man', 'men'],
       ['sat', 'set'],
@@ -87,8 +87,8 @@ const CONTRASTS = [
   {
     id: 'l-n',
     label: '/l/ – /n/',
-    zh: 'l 读成 n',
-    tip_zh: '舌尖稳稳抵住上齿龈，气流从舌头两侧出来，声带振动；不要像 n 那样让气流从鼻子走。',
+    zh: 'l said as n',
+    tip: 'Press the tip of your tongue firmly behind your top teeth. Let the air come out past both sides of your tongue, with your voice. Do not send air through your nose, like an n.',
     pairs: [
       ['low', 'no'],
       ['line', 'nine'],
@@ -103,8 +103,8 @@ const CONTRASTS = [
   {
     id: 'r-l',
     label: '/r/ – /l/',
-    zh: 'r 读成 l',
-    tip_zh: '舌尖卷起但不碰任何地方，舌中部压低，嘴唇略收圆，声带振动；不要像 l 那样让舌尖抵住上齿龈。',
+    zh: 'r said as l',
+    tip: 'Curl your tongue back but do not touch anything. Keep the middle of your tongue low, round your lips a little, and use your voice. Do not touch your top teeth, like an l.',
     pairs: [
       ['right', 'light'],
       ['rain', 'lane'],
@@ -119,8 +119,8 @@ const CONTRASTS = [
   {
     id: 'n-ng',
     label: '/n/ – /ŋ/',
-    zh: '词尾 n 读成 ng',
-    tip_zh: '词尾也要把舌尖顶住上齿龈，让气流从鼻腔出来并收住；不要让舌根抬起发成 ŋ。',
+    zh: 'Final n said as ng',
+    tip: 'At the end of the word, still press your tongue tip behind your top teeth and let the air go through your nose. Do not raise the back of your tongue, like ŋ.',
     pairs: [
       ['thin', 'thing'],
       ['win', 'wing'],
@@ -135,8 +135,8 @@ const CONTRASTS = [
   {
     id: 'final-voicing',
     label: '/d, z, v, ɡ/ – /t, s, f, k/',
-    zh: '词尾浊音读成清音',
-    tip_zh: '结尾的 /d/ /z/ /v/ /ɡ/ 要让声带振动，并保留一点尾音，不要提前收成 /t/ /s/ /f/ /k/；前面的元音也可稍微拉长。',
+    zh: 'Final voiced sound said as voiceless',
+    tip: 'Keep your voice on for the final /d/ /z/ /v/ /ɡ/ and let a little sound follow. Do not stop early as /t/ /s/ /f/ /k/. You can also make the vowel before it a bit longer.',
     pairs: [
       ['bad', 'bat'],
       ['prize', 'price'],
@@ -153,8 +153,8 @@ const CONTRASTS = [
   {
     id: 'sh-s',
     label: '/ʃ/ – /s/',
-    zh: 'sh 读成 s',
-    tip_zh: '双唇略向前收圆，舌叶靠近硬腭但不贴住，让气流从较宽的口腔缝隙摩擦出来；不要发成舌尖靠前、缝隙很窄的 s。',
+    zh: 'sh said as s',
+    tip: 'Round your lips a little and bring the flat part of your tongue near the roof of your mouth, without touching it. Let the air rub through a wider gap. Do not make a narrow s with the tongue tip forward.',
     pairs: [
       ['shack', 'sack'],
       ['shame', 'same'],
@@ -167,3 +167,5 @@ const CONTRASTS = [
     ],
   },
 ];
+// zh = short English name of the mix-up; tip_zh is the old name of tip, kept so older readers still work
+CONTRASTS.forEach(c => { c.tip_zh = c.tip; });

@@ -9,9 +9,9 @@ let COURSE_ERROR = '';
 const COURSE_READY = (async () => {
   try {
     const res = await fetch('course.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('读不到课程数据 course.json（' + res.status + '）');
+    if (!res.ok) throw new Error('Could not load course.json (' + res.status + ')');
     const data = await res.json();
-    if (!data || !Array.isArray(data.units)) throw new Error('course.json 里没有 units 数组');
+    if (!data || !Array.isArray(data.units)) throw new Error('course.json has no units list');
     COURSE = data;
     return COURSE;
   } catch (e) {
@@ -23,13 +23,13 @@ const COURSE_READY = (async () => {
 
 /* 五段的顺序、预算和显示名。预算按规格固定，单位秒。 */
 const RB_SEGS = [
-  { id: 'recall', zh: '回忆', mins: 4, secs: 240 },
-  { id: 'sound', zh: '声音', mins: 3, secs: 180 },
-  { id: 'pattern', zh: '新句', mins: 6, secs: 360 },
-  { id: 'use', zh: '用', mins: 9, secs: 540 },
-  { id: 'fast', zh: '快', mins: 3, secs: 180 },
+  { id: 'recall', name: 'Recall', mins: 4, secs: 240 },
+  { id: 'sound', name: 'Sound', mins: 3, secs: 180 },
+  { id: 'pattern', name: 'New sentences', mins: 6, secs: 360 },
+  { id: 'use', name: 'Use it', mins: 9, secs: 540 },
+  { id: 'fast', name: 'Fast', mins: 3, secs: 180 },
 ];
-const RB_GRADE = { 3: '脱口而出 · 3', 2: '想起来了 · 2', 1: '有点卡 · 1', 0: '忘了 · 0' };
+const RB_GRADE = { 3: 'Instant · 3', 2: 'Got it · 2', 1: 'Slow · 1', 0: 'Forgot · 0' };
 /* 开口快到什么程度算「3 分」：录音开始后 2.5 秒内出声（沿用 autoGrade 的判法）。 */
 const RB_FAST_ONSET = 2.5;
 
@@ -72,9 +72,9 @@ function rbLastLogWpm() {
 function rbMetricsLine(m) {
   if (!m) return '';
   const bits = [];
-  if (Number.isFinite(+m.wpm)) bits.push('语速 ' + Math.round(+m.wpm) + ' 词/分');
-  if (Number.isFinite(+m.fillers_per100)) bits.push('填充词 ' + (+m.fillers_per100).toFixed(1) + ' 个/百词');
-  if (Number.isFinite(+m.mlr)) bits.push('连贯段 ' + (+m.mlr).toFixed(1) + ' 词');
+  if (Number.isFinite(+m.wpm)) bits.push('Speed ' + Math.round(+m.wpm) + ' wpm');
+  if (Number.isFinite(+m.fillers_per100)) bits.push('Fillers ' + (+m.fillers_per100).toFixed(1) + ' per 100 words');
+  if (Number.isFinite(+m.mlr)) bits.push('Run length ' + (+m.mlr).toFixed(1) + ' words');
   return bits.join(' · ');
 }
 
@@ -169,7 +169,7 @@ function rbAfterItem(total) {
 }
 
 function rbAdvanceLabel(normal) {
-  if (RB.timeUp) return RB.recallOnly ? '时间到 · 结束回忆' : '时间到 · 进下一段';
+  if (RB.timeUp) return RB.recallOnly ? 'Time is up · Finish recall' : 'Time is up · Next part';
   return normal;
 }
 
@@ -236,7 +236,7 @@ function rbCompleteLesson() {
   rbNorm().cur = null;
   rbNorm().log.push({ t: Date.now(), date: today(), unit: unit.id, secs, hits, wpm });
   for (const s of [...(unit.pattern?.sentences || []), ...(unit.pattern?.swaps || [])]) {
-    if (s?.en) addChunk(s.en, s.cue_zh || '', 'Rebirth ' + unit.id);
+    if (s?.en) addChunk(s.en, s.cue || '', 'Rebirth ' + unit.id);
   }
   const todaySecs = rbNorm().log
     .filter(x => x && x.date === today())
@@ -273,9 +273,9 @@ function rbPaintTimer() {
   }
   const label = $('#rbTimerLabel');
   if (label) {
-    label.textContent = RB.busy ? (RB.busyLabel || '计时暂停')
-      : RB.timeUp ? '时间到 · 做完这一条就进下一段'
-        : info.zh + '段 · ' + info.mins + ' 分钟';
+    label.textContent = RB.busy ? (RB.busyLabel || 'Timer paused')
+      : RB.timeUp ? 'Time is up · Finish this one, then move on'
+        : info.name + ' · ' + info.mins + ' min';
   }
   const sb = $('.rb-stage.is-current .rb-stage-bar');
   if (sb) sb.style.width = Math.min(100, RB.elapsed / info.secs * 100) + '%';
@@ -296,7 +296,7 @@ setInterval(() => {
 }, 500);
 
 /* ================= 小部件 ================= */
-function rbBusy(text = RB.busyLabel || '处理中…') {
+function rbBusy(text = RB.busyLabel || 'Working…') {
   return h('p', { class: 'notice rb-busy', text });
 }
 function rbGuard(fn) {
@@ -305,14 +305,14 @@ function rbGuard(fn) {
     catch (e) {
       RB.busy = false;
       RB.busyLabel = '';
-      alertBox('出错了：' + (e?.message || e));
+      alertBox('Something went wrong: ' + (e?.message || e));
       renderCourse();
     }
   };
 }
 async function rbStt(blob, ref, meta) {
   RB.busy = true;
-  RB.busyLabel = '识别中…';
+  RB.busyLabel = 'Listening…';
   renderCourse();
   try {
     const j = await sttFull(blob, ref || '', { kind: 'course', line: 'daily', meta });
@@ -325,7 +325,7 @@ async function rbStt(blob, ref, meta) {
 }
 function rbLink(link) {
   if (!link?.url) return null;
-  return h('p', { class: 'hint' }, h('span', { text: '参考：' }), h('a', { href: link.url, target: '_blank', rel: 'noopener' }, link.label || link.url));
+  return h('p', { class: 'hint' }, h('span', { text: 'See also: ' }), h('a', { href: link.url, target: '_blank', rel: 'noopener' }, link.label || link.url));
 }
 /* Notes are short lines; **phrase** marks the words to look at first. */
 function rbNote(text) {
@@ -333,7 +333,7 @@ function rbNote(text) {
   return h('div', { class: 'rb-note' }, String(text).split('\n').filter(x => x.trim()).map(line =>
     h('p', null, ...line.split('**').map((part, i) => (i % 2 ? h('b', { text: part }) : part)))));
 }
-/* English the learner may look into: every word opens the dictionary card, and 拆句 shows the sentence analysis
+/* English the learner may look into: every word opens the dictionary card, and the Break down button shows the sentence analysis
    (the same two tools as the shadowing page). Analyses are kept per sentence for the session. */
 const RB_ANA = {};
 function rbAnaBtn(sentence) {
@@ -341,10 +341,10 @@ function rbAnaBtn(sentence) {
   return h('button', { class: 'btn ghost', disabled: a?.busy || null, onclick: async () => {
     if (a && !a.busy && !a.error) { a.open = !a.open; renderCourse(); return; } // a failed analysis is asked again, not just hidden
     const st = RB_ANA[sentence] = { busy: true, open: true };
-    RB.busy = true; RB.busyLabel = '拆句中…'; renderCourse();
+    RB.busy = true; RB.busyLabel = 'Breaking down…'; renderCourse();
     try { st.item = (await analyzeSentences([sentence]))[0]; } catch (e) { st.error = e?.message || String(e); }
     st.busy = false; RB.busy = false; RB.busyLabel = ''; renderCourse();
-  } }, a?.busy ? '拆句中…' : a?.error ? '重新拆句' : a?.open ? '收起拆句' : '拆句');
+  } }, a?.busy ? 'Breaking down…' : a?.error ? 'Try again' : a?.open ? 'Hide breakdown' : 'Break down');
 }
 function rbAnaView(sentence) {
   const a = RB_ANA[sentence];
@@ -352,7 +352,7 @@ function rbAnaView(sentence) {
   return a.error ? h('p', { class: 'err', text: a.error }) : analysisView(a.item, { mine: false, src: 'Rebirth ' + (rbUnits()[rbNorm().unit]?.id || '') });
 }
 function rbEn(text) {
-  return [h('p', { class: 'rb-en' }, wordify(text, { src: 'Rebirth ' + (rbUnits()[rbNorm().unit]?.id || '') })), h('div', { class: 'row' }, sayBtn(text, '朗读'), rbAnaBtn(text)), rbAnaView(text)].filter(Boolean);
+  return [h('p', { class: 'rb-en' }, wordify(text, { src: 'Rebirth ' + (rbUnits()[rbNorm().unit]?.id || '') })), h('div', { class: 'row' }, sayBtn(text, 'Listen'), rbAnaBtn(text)), rbAnaView(text)].filter(Boolean);
 }
 function rbStepHead(tag, hint) {
   return h('div', { class: 'rb-step-head' }, h('span', { class: 'tag', text: tag }), hint ? h('span', { class: 'hint', text: hint }) : null);
@@ -363,17 +363,17 @@ function rbCountdownView() {
   return h('div', { class: 'rb-countdown' },
     h('div', { class: 'rb-countdown-main' },
       h('b', { class: 'rb-big', text: String(rbLeft()) }),
-      h('span', { text: '节后到终点' })),
+      h('span', { text: 'lessons to go' })),
     h('div', { class: 'rb-countdown-meta' },
-      h('span', { text: '离里程碑 ' + rbToMilestone() + ' 节' }),
-      h('span', { class: 'mono', text: '今天开口 ' + rbTodaySecs() + ' 秒' })));
+      h('span', { text: rbToMilestone() + ' to the next milestone' }),
+      h('span', { class: 'mono', text: 'Spoken today: ' + rbTodaySecs() + ' s' })));
 }
 
 function rbUnitHead(unit) {
   const stage = (COURSE?.stages || []).find(s => String(s.id) === String(unit.stage));
   return h('header', { class: 'lesson-head' },
     h('div', { class: 'lesson-nav' },
-      h('span', { class: 'mono', text: '第 ' + (rbNorm().n + 1) + ' 节 · ' + (unit.id || '') }),
+      h('span', { class: 'mono', text: 'Lesson ' + (rbNorm().n + 1) + ' · ' + (unit.id || '') }),
       stage ? h('span', { class: 'tag', text: stage.name + ' · ' + stage.can }) : null),
     h('h2', { class: 'lesson-title', text: unit.title || '' }),
     unit.can ? h('p', { class: 'intro', text: unit.can }) : null);
@@ -388,11 +388,11 @@ function rbStagesView() {
     return h('div', {
       class: 'rb-stage' + (on ? ' is-current' : '') + (done ? ' is-done' : ''),
       role: 'listitem',
-      title: s.zh + ' · ' + s.mins + ' 分钟',
+      title: s.name + ' · ' + s.mins + ' min',
     },
       h('i', { class: 'rb-stage-bar', style: 'width:' + pct + '%' }),
-      h('b', { text: s.zh }),
-      h('small', { text: s.mins + ' 分' }));
+      h('b', { text: s.name }),
+      h('small', { text: s.mins + ' min' }));
   }));
 }
 
@@ -402,7 +402,7 @@ function rbTimerView() {
   return h('div', { class: 'rb-timer' + (RB.timeUp ? ' is-over' : '') + (RB.busy ? ' is-busy' : ''), id: 'rbTimer' },
     h('div', { class: 'rb-timer-top' },
       h('b', { class: 'rb-clock', id: 'rbClock', text: fmt(rem) }),
-      h('span', { class: 'rb-timer-label', id: 'rbTimerLabel', text: RB.busy ? (RB.busyLabel || '计时暂停') : RB.timeUp ? '时间到 · 做完这一条就进下一段' : info.zh + '段 · ' + info.mins + ' 分钟' })),
+      h('span', { class: 'rb-timer-label', id: 'rbTimerLabel', text: RB.busy ? (RB.busyLabel || 'Timer paused') : RB.timeUp ? 'Time is up · Finish this one, then move on' : info.name + ' · ' + info.mins + ' min' })),
     h('div', { class: 'rb-bar' }, h('i', { id: 'rbBar', style: 'width:' + Math.min(100, RB.elapsed / info.secs * 100) + '%' })));
 }
 
@@ -410,45 +410,59 @@ function rbStageEnd(text) {
   return h('section', { class: 'panel rb-panel' },
     h('p', { class: 'notice', text }),
     h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, RB.recallOnly ? '结束回忆' : '进下一段')));
+      h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, RB.recallOnly ? 'Finish recall' : 'Next part')));
 }
 
 /* ---------- 回忆 ---------- */
+/* Old cards may only hold a Chinese cue; that is never shown. Ask once for an English situation cue and keep it on the card. */
+const RB_CUE_BUSY = new Set();
+function rbCardCue(card) {
+  if (card.cue) return card.cue;
+  if (!card.en) return '…';
+  if (!RB_CUE_BUSY.has(card.en)) {
+    RB_CUE_BUSY.add(card.en);
+    aiText(LEARNER + '\n\nWrite a one-line English situation cue (max 12 words, no translation, do not include the sentence itself) that makes a learner say this sentence: "' + card.en + '"\nExample cue: At a café. Ask for a coffee.\nJSON: {"cue": "..."}', { cache: true, think: false })
+      .then(j => { if (j?.cue) { card.cue = String(j.cue).trim(); save(); } })
+      .catch(() => {})
+      .finally(() => { RB_CUE_BUSY.delete(card.en); if (card.cue && RB.seg === 'recall') renderCourse(); });
+  }
+  return '…';
+}
 function rbRecallPanel() {
   if (!RB.cards.length) {
     return h('section', { class: 'panel rb-panel' },
-      h('p', { class: 'notice', text: '今天没有到期的旧句子。' }),
+      h('p', { class: 'notice', text: 'No old sentences are due today.' }),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, RB.recallOnly ? '结束回忆' : '进下一段')));
+        h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, RB.recallOnly ? 'Finish recall' : 'Next part')));
   }
-  if (RB.idx >= RB.cards.length) return rbStageEnd('旧句子都复习完了。');
+  if (RB.idx >= RB.cards.length) return rbStageEnd('All old sentences reviewed.');
   const it = RB.cards[RB.idx];
   const card = it.card;
   const r = RB.result;
   const kids = [
-    rbStepHead('回忆 ' + (RB.idx + 1) + ' / ' + RB.cards.length, '看中文，把整句说出来'),
-    h('p', { class: 'rb-cue', text: card.zh || '（这张卡没有中文提示）' }),
+    rbStepHead('Recall ' + (RB.idx + 1) + ' / ' + RB.cards.length, 'Read the cue, then say the whole sentence'),
+    h('p', { class: 'rb-cue', text: rbCardCue(card) }),
   ];
   if (r) {
     kids.push(...rbEn(card.en));
     kids.push(diffView(card.en, r.text, r.words));
     kids.push(h('div', { class: 'row' },
       h('span', { class: 'tag ' + (r.grade >= 2 ? 'good' : 'lamp'), text: RB_GRADE[r.grade] }),
-      h('span', { class: 'hint', text: '开口 ' + (Number.isFinite(+r.onset) ? (+r.onset).toFixed(1) + ' 秒' : '—') })));
+      h('span', { class: 'hint', text: 'Started after ' + (Number.isFinite(+r.onset) ? (+r.onset).toFixed(1) + ' s' : '—') })));
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: () => rbAfterItem(RB.cards.length) }, rbAdvanceLabel(RB.idx + 1 >= RB.cards.length ? (RB.recallOnly ? '结束回忆' : '进下一段') : '下一张'))));
+      h('button', { class: 'btn primary', onclick: () => rbAfterItem(RB.cards.length) }, rbAdvanceLabel(RB.idx + 1 >= RB.cards.length ? (RB.recallOnly ? 'Finish recall' : 'Next part') : 'Next'))));
   } else if (RB.busy) {
     kids.push(rbBusy());
   } else {
     kids.push(h('div', { class: 'row' },
-      micButton('rb-recall-' + RB.idx, rbGuard(blob => rbRecallSay(blob, it.id, card)))));
+      micButton('rb-recall-' + RB.idx, rbGuard(blob => rbRecallSay(blob, it.id, card)), ['Say it', 'Stop'])));
   }
   return h('section', { class: 'panel rb-panel' }, ...kids);
 }
 
 async function rbRecallSay(blob, id, card) {
   const j = await rbStt(blob, card.en, { unit: rbNorm().unit, seg: 'recall', card: id });
-  if (!j.text) { alertBox('没听清，再说一次。'); renderCourse(); return; }
+  if (!j.text) { alertBox('I could not hear you. Please try again.'); renderCourse(); return; }
   const a = align(card.en, j.text || '', j.words);
   const s = a.score / 100; // align 给的是百分数
   const fast = Number.isFinite(+j.onset) && +j.onset <= RB_FAST_ONSET;
@@ -469,31 +483,31 @@ function rbSoundPanel() {
   const sound = unit?.sound || {};
   const total = RB.items.length;
   const head = [
-    h('h3', { class: 'rb-subtitle', text: sound.title || '声音' }),
-    rbNote(sound.note_zh),
+    h('h3', { class: 'rb-subtitle', text: sound.title || 'Sound' }),
+    rbNote(sound.note),
     rbLink(sound.link),
   ].filter(Boolean);
-  if (!total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: '这个单元没有声音练习。' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, '进下一段')));
-  if (RB.idx >= total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: '声音练习做完了。' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, rbAdvanceLabel('进下一段'))));
+  if (!total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: 'This lesson has no sound practice.' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, 'Next part')));
+  if (RB.idx >= total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: 'Sound practice done.' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, rbAdvanceLabel('Next part'))));
   const item = RB.items[RB.idx];
   const r = RB.result;
   const kids = [
     ...head,
-    rbStepHead('声音 ' + (RB.idx + 1) + ' / ' + total, '先听重音，再自己说'),
+    rbStepHead('Sound ' + (RB.idx + 1) + ' / ' + total, 'Listen to the stress first, then say it'),
     h('p', { class: 'rb-en', text: item.text || '' }),
     h('p', { class: 'rb-mark', text: item.mark || '' }),
   ];
   if (r) {
     if (r.text != null) kids.push(diffView(item.text || '', r.text, r.words));
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: e => say(item.text || '', e.currentTarget) }, ic('speak'), '听原声'),
-      h('button', { class: 'btn', onclick: () => playBlobUrl(r.url) }, ic('speak'), '听自己'),
-      h('button', { class: 'btn', onclick: () => { RB.result = null; renderCourse(); } }, '再说一次'),
-      h('button', { class: 'btn primary', onclick: () => rbAfterItem(total) }, rbAdvanceLabel(RB.idx + 1 >= total ? '进下一段' : '下一句'))));
+      h('button', { class: 'btn', onclick: e => say(item.text || '', e.currentTarget) }, ic('speak'), 'Original'),
+      h('button', { class: 'btn', onclick: () => playBlobUrl(r.url) }, ic('speak'), 'Your voice'),
+      h('button', { class: 'btn', onclick: () => { RB.result = null; renderCourse(); } }, 'Try again'),
+      h('button', { class: 'btn primary', onclick: () => rbAfterItem(total) }, rbAdvanceLabel(RB.idx + 1 >= total ? 'Next part' : 'Next'))));
   } else {
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn', onclick: e => say(item.text || '', e.currentTarget) }, ic('speak'), '听'),
-      micButton('rb-sound-' + RB.idx, rbGuard(blob => rbSoundSay(blob, item)))));
+      h('button', { class: 'btn', onclick: e => say(item.text || '', e.currentTarget) }, ic('speak'), 'Listen'),
+      micButton('rb-sound-' + RB.idx, rbGuard(blob => rbSoundSay(blob, item)), ['Say it', 'Stop'])));
   }
   return h('section', { class: 'panel rb-panel' }, ...kids);
 }
@@ -521,20 +535,20 @@ function rbPatternPanel() {
   const total = RB.items.length;
   const head = [
     h('div', { class: 'rb-pattern-head' },
-      h('span', { class: 'tag lamp', text: '句型' }),
+      h('span', { class: 'tag lamp', text: 'Pattern' }),
       h('p', { class: 'rb-frame', text: p.frame || '' }),
-      rbNote(p.note_zh)),
+      rbNote(p.note)),
   ];
-  if (!total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: '这个单元没有新句练习。' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, '进下一段')));
-  if (RB.idx >= total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: '新句练完了。' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, rbAdvanceLabel('进下一段'))));
+  if (!total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: 'This lesson has no new sentences.' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, 'Next part')));
+  if (RB.idx >= total) return h('section', { class: 'panel rb-panel' }, ...head, h('p', { class: 'notice', text: 'New sentences done.' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, rbAdvanceLabel('Next part'))));
   const item = RB.items[RB.idx];
   const sentence = item.kind === 'sentence';
   const r = RB.result && RB.result.pass === RB.pass ? RB.result : null;
   const kids = [
     ...head,
-    rbStepHead((sentence ? '新句 ' : '换内容 ') + (RB.idx + 1) + ' / ' + total,
-      sentence ? (RB.pass ? '只看要点词，再说一遍' : '先自己说，再看英文') : '换个内容说同一句型'),
-    h('p', { class: 'rb-cue', text: item.cue_zh || '' }),
+    rbStepHead((sentence ? 'New sentence ' : 'Swap ') + (RB.idx + 1) + ' / ' + total,
+      sentence ? (RB.pass ? 'Use only the key words, and say it again' : 'Say it yourself first, then see the answer') : 'Say the same pattern with new words'),
+    h('p', { class: 'rb-cue', text: item.cue || '' }),
   ];
   if (sentence && RB.pass === 1 && !r && item.cue_en) {
     kids.push(h('p', { class: 'rb-hint-en', text: item.cue_en }));
@@ -544,23 +558,23 @@ function rbPatternPanel() {
     kids.push(diffView(item.en || '', r.text, r.words));
     if (sentence && RB.pass === 0) {
       kids.push(h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => { RB.pass = 1; RB.result = null; renderCourse(); } }, '再说一遍（不看英文）')));
+        h('button', { class: 'btn primary', onclick: () => { RB.pass = 1; RB.result = null; renderCourse(); } }, 'Say it again (no answer)')));
     } else {
       kids.push(h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => rbAfterItem(total) }, rbAdvanceLabel(RB.idx + 1 >= total ? '进下一段' : '下一句'))));
+        h('button', { class: 'btn primary', onclick: () => rbAfterItem(total) }, rbAdvanceLabel(RB.idx + 1 >= total ? 'Next part' : 'Next'))));
     }
   } else if (RB.busy) {
     kids.push(rbBusy());
   } else {
     kids.push(h('div', { class: 'row' },
-      micButton('rb-pattern-' + RB.idx + '-' + RB.pass, rbGuard(blob => rbPatternSay(blob, item)))));
+      micButton('rb-pattern-' + RB.idx + '-' + RB.pass, rbGuard(blob => rbPatternSay(blob, item)), ['Say it', 'Stop'])));
   }
   return h('section', { class: 'panel rb-panel' }, ...kids);
 }
 
 async function rbPatternSay(blob, item) {
   const j = await rbStt(blob, item.en || '', { unit: rbNorm().unit, seg: 'pattern', item: RB.idx, pass: RB.pass });
-  if (!j.text) { alertBox('没听清，再说一次。'); renderCourse(); return; }
+  if (!j.text) { alertBox('I could not hear you. Please try again.'); renderCourse(); return; }
   RB.result = { pass: RB.pass, text: j.text || '', words: j.words };
   if (item.kind === 'sentence' && RB.pass === 0) say(item.en || '');
   renderCourse();
@@ -572,9 +586,9 @@ function rbUsePrompt(unit) {
   const p = unit?.pattern || {};
   const examples = [...(p.sentences || []), ...(p.swaps || [])].map(x => x.en).filter(Boolean);
   return [
-    'You are playing a role in a short spoken role-play with an adult Chinese learner of English (speaking level about A2).',
+    'You are playing a role in a short spoken role-play with an adult learner of English (speaking level about A2).',
     'Your role: ' + (t.role || ''),
-    "The learner's goal: " + (t.goal_zh || ''),
+    "The learner's goal: " + (t.goal || ''),
     ...(unit?.kind === 'mix'
       ? ['Target patterns the learner is reviewing today (they should use at least ' + rbNeed(unit) + ' different ones): ' + rbTargets(unit).map(f => '"' + f + '"').join(', ')]
       : ['Target pattern the learner is practising today: "' + (p.frame || '') + '"']),
@@ -590,10 +604,10 @@ function rbUsePrompt(unit) {
     '{',
     '  "reply": "your next line in role",',
     '  "used": true or false,   // true if this turn contains a sentence built on the target pattern whose wording is not identical to an example sentence. A different object or detail is enough ("I\'d like a large latte" counts when the example is "I\'d like a coffee"). Only a word-for-word repeat of an example is false.',
-    '  "slip": null or { "said": "the learner\'s faulty sentence", "hint_zh": "用中文提示哪里不对，不给出正确说法，不超过 25 个字", "fix": "the corrected sentence" },',
+    '  "slip": null or { "said": "the learner\'s faulty sentence", "hint": "a short hint in simple English (max 15 words) about what is wrong, without giving the correct wording", "fix": "the corrected sentence" },',
     '  "done": true or false    // true when the learner\'s goal has been reached',
     '}',
-    'Report at most one slip per turn. A slip is either (a) a mistake that would confuse a listener, or (b) the learner saying something the target pattern is made for but in another, cruder way (for example "I want muffin" when the pattern is "I\'d like ..., please."): then hint_zh nudges them to use today\'s pattern and fix is their sentence rebuilt on the pattern. Small article or plural mistakes that recognition may have caused are not slips. When "used" is true and nothing would confuse a listener, slip is null.',
+    'Report at most one slip per turn. A slip is either (a) a mistake that would confuse a listener, or (b) the learner saying something the target pattern is made for but in another, cruder way (for example "I want muffin" when the pattern is "I\'d like ..., please."): then hint nudges them to use today\'s pattern and fix is their sentence rebuilt on the pattern. Small article or plural mistakes that recognition may have caused are not slips. When "used" is true and nothing would confuse a listener, slip is null.',
   ].join('\n');
 }
 
@@ -652,9 +666,9 @@ function rbInitUse(unit) {
 function rbDialogView() {
   const rows = RB.use?.history || [];
   return h('div', { class: 'rb-dialog' }, rows.map(m => h('div', { class: 'rb-turn ' + (m.role === 'assistant' ? 'ai' : 'me') },
-    h('span', { class: 'rb-who', text: m.role === 'assistant' ? 'AI' : '你' }),
+    h('span', { class: 'rb-who', text: m.role === 'assistant' ? 'AI' : 'You' }),
     m.role === 'assistant' ? h('p', null, wordify(m.text, { src: 'Rebirth ' + (rbUnits()[rbNorm().unit]?.id || '') })) : h('p', { text: m.text }),
-    m.role === 'assistant' ? h('div', { class: 'row' }, sayBtn(m.text, '再听一遍'), rbAnaBtn(m.text)) : null,
+    m.role === 'assistant' ? h('div', { class: 'row' }, sayBtn(m.text, 'Listen again'), rbAnaBtn(m.text)) : null,
     m.role === 'assistant' ? rbAnaView(m.text) : null)));
 }
 
@@ -662,13 +676,13 @@ function rbSlipView(unit) {
   const s = RB.use.slip;
   const kids = [
     h('div', { class: 'notice rb-slip' },
-      h('p', { class: 'hint warn', text: '提示：' + (s.hint_zh || '这句话再顺一下') }),
-      h('p', { class: 'hint', text: '先用正确说法再说一遍（第 ' + (s.tries + 1) + ' / 2 次）。' })),
+      h('p', { class: 'hint warn', text: 'Hint: ' + (s.hint || 'Try to make this sentence smoother') }),
+      h('p', { class: 'hint', text: 'Say it the better way (try ' + (s.tries + 1) + ' of 2).' })),
   ];
-  if (s.heard) kids.push(h('p', { class: 'hint', text: '这次识别到：' + s.heard }));
-  if (RB.busy) kids.push(rbBusy('识别中…'));
+  if (s.heard) kids.push(h('p', { class: 'hint', text: 'We heard: ' + s.heard }));
+  if (RB.busy) kids.push(rbBusy('Listening…'));
   else kids.push(h('div', { class: 'row' },
-    micButton('rb-use-retry', rbGuard(blob => rbUseRetry(blob, unit)), ['再说一遍', '停'])));
+    micButton('rb-use-retry', rbGuard(blob => rbUseRetry(blob, unit)), ['Say it again', 'Stop'])));
   return h('div', { class: 'rb-slip-wrap' }, ...kids);
 }
 
@@ -678,19 +692,19 @@ function rbUsePanel() {
   const u = RB.use || (RB.use = { history: [], n: 0, done: false, slip: null, turn: 0, error: '' });
   const kids = [
     h('div', { class: 'notice rb-scene' },
-      h('b', { text: '场景' }),
-      h('p', { text: t.scene_zh || '' }),
-      h('p', { class: 'hint', text: '目标：' + (t.goal_zh || '') })),
+      h('b', { text: 'Scene' }),
+      h('p', { text: t.scene || '' }),
+      h('p', { class: 'hint', text: 'Goal: ' + (t.goal || '') })),
     h('div', { class: 'rb-step-head' },
-      h('span', { class: 'tag ' + (u.n >= rbNeed(unit) ? 'good' : 'lamp'), text: (unit?.kind === 'mix' ? '用上本块的不同句型：' : '用上今天的句型：') + u.n + ' / ' + rbNeed(unit) }),
-      u.done ? h('span', { class: 'tag good', text: '目标达成' }) : null),
+      h('span', { class: 'tag ' + (u.n >= rbNeed(unit) ? 'good' : 'lamp'), text: (unit?.kind === 'mix' ? 'Different patterns used: ' : 'Pattern used: ') + u.n + ' / ' + rbNeed(unit) }),
+      u.done ? h('span', { class: 'tag good', text: 'Goal reached' }) : null),
     rbDialogView(),
   ];
   if (u.slip && u.slip.resolved) {
     kids.push(h('div', { class: 'notice rb-fix' },
-      h('p', { class: 'hint', text: '更自然的说法' }),
+      h('p', { class: 'hint', text: 'A more natural way' }),
       ...rbEn(u.slip.fix),
-      h('p', { class: 'hint', text: '已记入语块本 · ' + (u.slip.hint_zh || '') })));
+      h('p', { class: 'hint', text: 'Saved to your phrases' + (u.slip.hint ? ' · ' + u.slip.hint : '') })));
   }
   if (u.slip && !u.slip.resolved) {
     kids.push(rbSlipView(unit));
@@ -698,12 +712,12 @@ function rbUsePanel() {
     kids.push(rbBusy());
   } else {
     kids.push(h('div', { class: 'row' },
-      micButton('rb-use', rbGuard(blob => rbUseSay(blob, unit))),
-      u.n >= rbNeed(unit) ? h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, '进下一段') : null));
+      micButton('rb-use', rbGuard(blob => rbUseSay(blob, unit)), ['Say it', 'Stop']),
+      u.n >= rbNeed(unit) ? h('button', { class: 'btn primary', onclick: () => rbAdvanceSeg() }, 'Next part') : null));
   }
   if (!(u.slip && !u.slip.resolved)) kids.push(rbHelpView(unit));
   if (u.n < rbNeed(unit) && RB.timeUp) {
-    kids.push(h('p', { class: 'hint warn', text: '时间到，但还要再用上' + (unit?.kind === 'mix' ? '本块的不同句型' : '今天的句型') + '（' + u.n + ' / ' + rbNeed(unit) + '）。' }));
+    kids.push(h('p', { class: 'hint warn', text: 'Time is up, but you still need to use ' + (unit?.kind === 'mix' ? 'more of the different patterns' : 'today\'s pattern') + ' (' + u.n + ' / ' + rbNeed(unit) + ').' }));
   }
   if (u.error) kids.push(h('p', { class: 'err', text: u.error }));
   return h('section', { class: 'panel rb-panel' }, ...kids);
@@ -714,7 +728,7 @@ async function rbUseSay(blob, unit) {
   const j = await rbStt(blob, '', { unit: rbNorm().unit, seg: 'use', turn: u.turn });
   const said = (j.text || '').trim();
   if (!said) {
-    alertBox('没听到说话，再说一次。');
+    alertBox('I did not hear anything. Please try again.');
     renderCourse();
     return;
   }
@@ -722,7 +736,7 @@ async function rbUseSay(blob, unit) {
   u.turn += 1;
   u.error = '';
   RB.busy = true;
-  RB.busyLabel = 'AI 正在回话…';
+  RB.busyLabel = 'AI is replying…';
   renderCourse();
   let out;
   try {
@@ -733,7 +747,7 @@ async function rbUseSay(blob, unit) {
     u.turn -= 1;
     RB.busy = false;
     RB.busyLabel = '';
-    u.error = 'AI 没有回话：' + (e?.message || e);
+    u.error = 'The AI did not reply: ' + (e?.message || e);
     renderCourse();
     return;
   }
@@ -742,7 +756,7 @@ async function rbUseSay(blob, unit) {
   if (!out || !out.reply) {
     u.history.pop();
     u.turn -= 1;
-    u.error = 'AI 的回话读不出来，再说一次。';
+    u.error = 'The AI reply was unclear. Please say it again.';
     renderCourse();
     return;
   }
@@ -757,7 +771,7 @@ async function rbUseSay(blob, unit) {
   if (out.slip && out.slip.fix) {
     u.slip = {
       said: String(out.slip.said || said),
-      hint_zh: String(out.slip.hint_zh || ''),
+      hint: String(out.slip.hint || ''),
       fix: String(out.slip.fix),
       tries: 0, resolved: false, heard: '', heardWords: null,
     };
@@ -780,64 +794,46 @@ async function rbUseRetry(blob, unit) {
   s.ok = a.score / 100 >= 0.8;
   if (s.ok || s.tries >= 2) {
     s.resolved = true;
-    addChunk(s.fix, s.hint_zh, 'Rebirth 纠错');
+    addChunk(s.fix, s.hint, 'Rebirth fix');
     if (s.ok) say(s.fix);
   }
   renderCourse();
 }
 
-/* 卡住了: the learner types what they want to say (Chinese or half a sentence) and gets one short way to say it.
-   They still have to say it themselves; the sentence goes into the chunk book. */
+/* Stuck: the learner types what they want to say (a few keywords or half a sentence) and gets short ways to say it.
+   They still have to say it themselves; the first sentence goes into the chunk book. */
 function rbHelpView(unit) {
   const u = RB.use;
   const box = h('div', { class: 'rb-help' });
   if (u.help) {
-    box.append(h('p', { class: 'hint', text: '可以这么说（看完自己说出来）：' }), ...rbEn(u.help.better),
-      h('p', { class: 'hint', text: [u.help.zh, u.help.note].filter(Boolean).join(' · ') }));
+    box.append(h('p', { class: 'hint', text: 'You can say it like this. Then say it yourself:' }), ...rbEn(u.help.better));
+    for (const alt of u.help.also || []) box.append(...rbEn(alt));
+    if (u.help.note) box.append(h('p', { class: 'hint', text: u.help.note }));
   }
-  const cloudMic = STATUS.stt?.engine === 'deepseek';
-  const input = h('input', { type: 'text', class: 'rb-help-input', placeholder: cloudMic ? '卡住了？写下或用中文说出想说的话' : '卡住了？在这里写想说的话，中文或半句英文都行', value: u.helpDraft || '' });
+  const input = h('input', { type: 'text', class: 'rb-help-input', placeholder: 'Stuck? Describe what you want to say', value: u.helpDraft || '' });
   input.oninput = () => { u.helpDraft = input.value; };
   const ask = async () => {
     const want = (u.helpDraft || '').trim();
     if (!want || RB.busy) return;
-    RB.busy = true; RB.busyLabel = '在想怎么说…'; renderCourse();
+    RB.busy = true; RB.busyLabel = 'Finding a way to say it…'; renderCourse();
     try {
       const lastAi = [...u.history].reverse().find(m => m.role === 'assistant');
       const j = await aiText(LEARNER + '\n\nIn a role-play (' + (unit?.task?.role || '') + '), the partner said: "' + (lastAi?.text || '') + '"\n'
-        + 'The learner is stuck and wrote what they want to say (Chinese, or broken English):\n"' + want + '"\n'
+        + 'The learner is stuck. Scene: ' + (unit?.task?.scene || '') + ' Goal: ' + (unit?.task?.goal || '') + '\n'
+        + 'The learner described what they want to say (keywords or broken English):\n"' + want + '"\n'
         + 'Today\'s target pattern' + (unit?.kind === 'mix' ? 's are ' + rbTargets(unit).map(f => '"' + f + '"').join(', ') : ' is "' + (unit?.pattern?.frame || '') + '"') + '. Use one if it fits what they mean; do not force it.\n'
-        + 'Give the simple, natural spoken English for what they meant, short enough to say right away.\n'
-        + 'JSON: {"better": "...", "zh": "这句英文的中文意思", "note_zh": "中文一句：关键的词或说法"}', { think: false });
-      if (!j?.better) throw new Error('AI 没给出说法，再试一次。');
-      u.help = { better: String(j.better), zh: String(j.zh || ''), note: String(j.note_zh || '') };
+        + 'Give the simple, natural spoken English for what they meant, short enough to say right away. Add up to 2 other natural ways to say it.\n'
+        + 'JSON: {"better": "...", "also": ["...", "..."], "note": "one short sentence in simple English about the key word or phrase"}', { think: false });
+      if (!j?.better) throw new Error('The AI gave no answer. Please try again.');
+      u.help = { better: String(j.better), also: (Array.isArray(j.also) ? j.also : []).map(String).filter(Boolean).slice(0, 2), note: String(j.note || '') };
       u.helpDraft = '';
-      gapIngest([{ en: u.help.better, zh: u.help.zh || want }], '求助', 'Rebirth ' + (unit?.id || ''));
+      gapIngest([{ en: u.help.better, cue: want }], 'Help', 'Rebirth ' + (unit?.id || '')); // the learner's own English description is the cue
       updateBadge();
     } catch (e) { alertBox(e?.message || String(e)); }
     RB.busy = false; RB.busyLabel = ''; renderCourse();
   };
   input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) ask(); };
-  /* Local Whisper is English-only, so Chinese speech is recognized by DeepSeek and then fed through the same ask(). */
-  const sayZh = async blob => {
-    if (RB.busy) return;
-    RB.busy = true; RB.busyLabel = '识别中…'; renderCourse();
-    try {
-      const j = await sttFull(blob, '', { cloud: true });
-      const said = String(j?.text || '').trim();
-      RB.busy = false; RB.busyLabel = '';
-      if (!said) { alertBox('没听到说话，再说一次。'); renderCourse(); return; }
-      u.helpDraft = said;
-      renderCourse();
-      await ask();
-    } catch (e) {
-      RB.busy = false; RB.busyLabel = '';
-      throw e;
-    }
-  };
-  box.append(h('div', { class: 'row' }, input,
-    cloudMic ? micButton('rb-help', rbGuard(sayZh), ['用中文说', '停']) : null,
-    h('button', { class: 'btn', onclick: ask }, '怎么说')));
+  box.append(h('div', { class: 'row' }, input, h('button', { class: 'btn', onclick: ask }, 'How to say it')));
   return box;
 }
 
@@ -871,19 +867,19 @@ async function rbStartFast() {
   RB.fastError = '';
   const blob = await timedRec(RB.fastOwner, 60, renderCourse);
   if (!blob) {
-    RB.fastError = '没录到声音，再来一次。';
+    RB.fastError = 'No sound was recorded. Please try again.';
     renderCourse();
     return;
   }
   RB.busy = true;
-  RB.busyLabel = '识别中…';
+  RB.busyLabel = 'Listening…';
   renderCourse();
   try {
     const j = await sttFull(blob, '', { kind: 'course', line: 'daily', meta: { unit: rbNorm().unit, seg: 'fast' } });
     RB.spoken += Number(j.duration) || 0;
     RB.fast = { text: j.text || '', words: j.words, m: j.metrics || {} };
   } catch (e) {
-    RB.fastError = '识别失败：' + (e?.message || e);
+    RB.fastError = 'Could not understand the recording: ' + (e?.message || e);
   } finally {
     RB.busy = false;
     RB.busyLabel = '';
@@ -896,29 +892,29 @@ function rbFastPanel() {
   const owner = RB.fastOwner || ('rbfast-' + rbNorm().unit);
   const recOn = typeof TMR !== 'undefined' && TMR.owner === owner;
   const kids = [
-    h('p', { class: 'rb-cue', text: '把刚才那段对话里你做了什么，60 秒讲一遍，不停。' }),
-    h('p', { class: 'hint', text: '说完自动停；录音只在本机转写，不传给 AI。' }),
+    h('p', { class: 'rb-cue', text: 'Tell what you just did in that conversation. Speak for 60 seconds without stopping.' }),
+    h('p', { class: 'hint', text: 'It stops by itself after 60 seconds. The recording is not sent to the AI.' }),
   ];
   if (recOn) {
     kids.push(timerView(owner, 60));
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn rec', onclick: () => Rec.stop() }, ic('stop'), '停')));
+      h('button', { class: 'btn rec', onclick: () => Rec.stop() }, ic('stop'), 'Stop')));
   } else if (RB.fast) {
     const f = RB.fast;
     const prev = RB.fastPrev;
     const prevWpm = prev?.metrics?.wpm ?? rbLastLogWpm();
-    kids.push(h('p', { class: 'rb-en', text: f.text || '（没识别到内容）' }));
+    kids.push(h('p', { class: 'rb-en', text: f.text || '(Nothing was recognised)' }));
     kids.push(metricsView(f.m, prev?.metrics || null));
-    kids.push(h('p', { class: 'hint', text: prev ? '上一节这一段：' + rbMetricsLine(prev.metrics) : (prevWpm != null ? '上一节这一段：语速 ' + Math.round(prevWpm) + ' 词/分' : '这是第一节，下一节就有对比了。') }));
+    kids.push(h('p', { class: 'hint', text: prev ? 'Last lesson: ' + rbMetricsLine(prev.metrics) : (prevWpm != null ? 'Last lesson: speed ' + Math.round(prevWpm) + ' wpm' : 'This is your first one. Next time you can compare.') }));
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: () => rbCompleteLesson() }, '完成本节'),
-      h('button', { class: 'btn', onclick: () => { RB.fast = null; RB.fastError = ''; renderCourse(); } }, '再录一次')));
+      h('button', { class: 'btn primary', onclick: () => rbCompleteLesson() }, 'Finish lesson'),
+      h('button', { class: 'btn', onclick: () => { RB.fast = null; RB.fastError = ''; renderCourse(); } }, 'Record again')));
   } else if (RB.busy) {
     kids.push(rbBusy());
   } else {
     if (RB.fastError) kids.push(h('p', { class: 'err', text: RB.fastError }));
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: () => rbStartFast(unit) }, ic('mic'), '开始 60 秒')));
+      h('button', { class: 'btn primary', onclick: () => rbStartFast(unit) }, ic('mic'), 'Start 60 s')));
   }
   return h('section', { class: 'panel rb-panel' }, ...kids);
 }
@@ -929,24 +925,24 @@ function rbFinishCard() {
   if (!f) return null;
   if (f.mode === 'recall') {
     return h('div', { class: 'result rb-finish' },
-      h('h3', { text: '回忆做完了' }),
-      h('p', { class: 'hint', text: '只做回忆不减倒计时。' }),
+      h('h3', { text: 'Recall done' }),
+      h('p', { class: 'hint', text: 'Recall alone does not count toward the countdown.' }),
       h('div', { class: 'row' },
-        h('button', { class: 'btn primary', onclick: () => rbStartNext() }, '回到今天')));
+        h('button', { class: 'btn primary', onclick: () => rbStartNext() }, 'Back to today')));
   }
   const more = rbNorm().unit < rbUnits().length;
   return h('div', { class: 'result rb-finish' },
-    h('h3', { text: '第 ' + f.n + ' 节完成' }),
+    h('h3', { text: 'Lesson ' + f.n + ' complete' }),
     h('div', { class: 'rb-finish-main' },
       h('b', { class: 'rb-big', text: String(f.left) }),
-      h('span', { text: '节后到终点' })),
-    h('p', { class: 'hint', text: '离下一个里程碑还有 ' + f.toMilestone + ' 节。' }),
-    h('p', { class: 'hint', text: '今天开口 ' + f.today + ' 秒。' }),
-    more ? null : h('p', { class: 'hint', text: '新单元还在做。今天可以回到今天页只做回忆。' }),
+      h('span', { text: 'lessons to go' })),
+    h('p', { class: 'hint', text: f.toMilestone + ' to the next milestone.' }),
+    h('p', { class: 'hint', text: 'Spoken today: ' + f.today + ' s.' }),
+    more ? null : h('p', { class: 'hint', text: 'New lessons are still being made. For now, you can do recall only.' }),
     h('div', { class: 'row' },
-      more ? h('button', { class: 'btn primary', onclick: () => rbStartNext() }, '再上一节')
-        : h('button', { class: 'btn primary', onclick: () => rbStartNext() }, '回到今天'),
-      h('button', { class: 'btn', onclick: () => setTab('chunks') }, '去语块本看看')));
+      more ? h('button', { class: 'btn primary', onclick: () => rbStartNext() }, 'Next lesson')
+        : h('button', { class: 'btn primary', onclick: () => rbStartNext() }, 'Back to today'),
+      h('button', { class: 'btn', onclick: () => setTab('chunks') }, 'See my phrases')));
 }
 
 /* ================= 主渲染 ================= */
@@ -956,19 +952,20 @@ function rbPanel(unit) {
   if (RB.seg === 'pattern') return rbPatternPanel();
   if (RB.seg === 'use') return rbUsePanel();
   if (RB.seg === 'fast') return rbFastPanel();
-  return h('section', { class: 'panel rb-panel' }, h('p', { class: 'notice', text: '这一段还没有内容。' }));
+  return h('section', { class: 'panel rb-panel' }, h('p', { class: 'notice', text: 'This part is empty.' }));
 }
 
 function renderCourse() {
   const root = $('#view-today');
   if (!root || root.hidden) return;
   if (typeof PL !== 'undefined' && PL.on) { renderPlacement(root); return; }
+  if (!S.profile || ST.edit) { renderStart(root); return; }
   rbNorm();
-  const frag = [];
+  const frag = [todayPlan()];
   const gc = guideCard();
   if (gc) frag.push(gc);
   if (!COURSE) {
-    frag.push(h('p', { class: 'err', text: '课程数据没有载入：' + (COURSE_ERROR || '检查 static/course.json') }));
+    frag.push(h('p', { class: 'err', text: 'The course did not load: ' + (COURSE_ERROR || 'check static/course.json') }));
     root.replaceChildren(...frag);
     return;
   }
@@ -982,8 +979,8 @@ function renderCourse() {
   const units = rbUnits();
   if (RB.recallOnly) {
     frag.push(h('header', { class: 'lesson-head' },
-      h('h2', { class: 'lesson-title', text: '只做回忆' }),
-      h('p', { class: 'intro', text: '复习到期旧句，不减倒计时。' })));
+      h('h2', { class: 'lesson-title', text: 'Recall only' }),
+      h('p', { class: 'intro', text: 'Review old sentences that are due. This does not count toward the countdown.' })));
     frag.push(rbCountdownView(), rbStagesView(), rbTimerView(), rbRecallPanel());
     const y = window.scrollY;
     root.replaceChildren(...frag);
@@ -992,11 +989,11 @@ function renderCourse() {
   }
   if (rbNorm().unit >= units.length) {
     frag.push(h('header', { class: 'lesson-head' },
-      h('h2', { class: 'lesson-title', text: '新单元还在做' }),
-      h('p', { class: 'intro', text: '课的下一单元还没有准备好。今天可以只复习到期旧句；只做回忆不减倒计时。' })));
+      h('h2', { class: 'lesson-title', text: 'New lessons are coming' }),
+      h('p', { class: 'intro', text: 'The next lesson is not ready yet. Today you can review old sentences. This does not count toward the countdown.' })));
     frag.push(rbCountdownView());
     frag.push(h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: () => rbStartRecallOnly() }, '只做回忆段')));
+      h('button', { class: 'btn primary', onclick: () => rbStartRecallOnly() }, 'Recall only')));
     const y = window.scrollY;
     root.replaceChildren(...frag);
     window.scrollTo(0, y);
@@ -1011,12 +1008,12 @@ function renderCourse() {
     const placed = !!(S.rb && S.rb.place);
     frag.push(rbUnitHead(unit), rbCountdownView(), rbStagesView());
     frag.push(h('section', { class: 'panel rb-panel' },
-      placed ? null : h('p', { class: 'rbpl-start-hint', text: '先做一次定位测试（约 10 分钟），决定从哪里学起' }),
-      h('p', { class: 'hint', text: '一节 25 分钟，五段：回忆旧句、一个发音点、新句型、和 AI 无稿完成任务、限时重讲。等识别和等 AI 回话的时间不计。' }),
+      placed ? null : h('p', { class: 'rbpl-start-hint', text: 'Take a quick speaking check first (about 10 minutes) to find where to start.' }),
+      h('p', { class: 'hint', text: 'One lesson takes 25 minutes and has five parts: recall old sentences, one sound, new sentences, a task with the AI, and a fast retell. Waiting time does not count.' }),
       h('div', { class: 'row' },
-        placed ? null : h('button', { class: 'btn', onclick: () => startPlacement() }, '开始定位测试'),
-        h('button', { class: 'btn primary', onclick: () => { RB.started = true; renderCourse(); } }, resume ? '接着上（从「' + resume.zh + '」段）' : '开始第 ' + (rbNorm().n + 1) + ' 节')),
-      placed ? h('p', { class: 'rbpl-restart' }, h('button', { class: 'btn ghost', onclick: () => startPlacement() }, '重做定位测试')) : null));
+        placed ? null : h('button', { class: 'btn', onclick: () => startPlacement() }, 'Start speaking check'),
+        h('button', { class: 'btn primary', onclick: () => { RB.started = true; renderCourse(); } }, resume ? 'Continue (' + resume.name + ')' : 'Start lesson ' + (rbNorm().n + 1))),
+      placed ? h('p', { class: 'rbpl-restart' }, h('button', { class: 'btn ghost', onclick: () => startPlacement() }, 'Redo speaking check')) : null));
     const y0 = window.scrollY;
     root.replaceChildren(...frag);
     window.scrollTo(0, y0);
@@ -1027,7 +1024,7 @@ function renderCourse() {
   frag.push(rbCountdownView());
   frag.push(rbStagesView());
   frag.push(rbTimerView());
-  if (RB.recallSkipped && RB.seg === 'sound') frag.push(h('p', { class: 'notice', text: '今天没有到期的旧句子。' }));
+  if (RB.recallSkipped && RB.seg === 'sound') frag.push(h('p', { class: 'notice', text: 'No old sentences are due today.' }));
   frag.push(rbPanel(unit));
   const y = window.scrollY;
   root.replaceChildren(...frag);

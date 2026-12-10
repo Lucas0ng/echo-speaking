@@ -1,7 +1,7 @@
-"""回声 Echo · 本地口语练习软件（后端）
+"""Echo · local English speaking and listening practice (backend)
 
-运行：双击 start.command，或 `.venv/bin/python app.py`
-浏览器打开 http://127.0.0.1:8765
+Run: double-click start.command, or `.venv/bin/python app.py`
+then open http://127.0.0.1:8765
 """
 from __future__ import annotations
 
@@ -48,29 +48,29 @@ DEFAULT_CFG = {
     "stt_engine": "local",
     "providers": {
         "deepseek": {"label": "DeepSeek", "base_url": "https://api.deepseek.com", "api_key": "", "model": "deepseek-flash"},
-        "glm": {"label": "GLM（智谱）", "base_url": "https://open.bigmodel.cn/api/paas/v4", "api_key": "", "model": ""},
-        "omni": {"label": "Qwen-Omni（百炼，听音频）", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "api_key": "", "model": "qwen3.8-omni-flash"},
-        "tts": {"label": "百炼语音合成", "base_url": "https://dashscope.aliyuncs.com/api/v1", "api_key": "", "model": "qwen-audio-3.1-tts-flash", "voice": "Ava_v3.1", "on": False},
+        "glm": {"label": "GLM (Zhipu)", "base_url": "https://open.bigmodel.cn/api/paas/v4", "api_key": "", "model": ""},
+        "omni": {"label": "Qwen-Omni (Bailian, listens to audio)", "base_url": "https://dashscope.aliyuncs.com/compatible-mode/v1", "api_key": "", "model": "qwen3.8-omni-flash"},
+        "tts": {"label": "Bailian text-to-speech", "base_url": "https://dashscope.aliyuncs.com/api/v1", "api_key": "", "model": "qwen-audio-3.1-tts-flash", "voice": "Ava_v3.1", "on": False},
     },
 }
 
 # English-only voices of qwen-audio-3.1-tts-flash, from the Bailian voice list ("精品英文音色"). American first.
 TTS_VOICES = [
-    {"id": "Ava_v3.1", "label": "Ava · 美式女声"},
-    {"id": "Abby_v3.1", "label": "Abby · 美式女声"},
-    {"id": "Annie_v3.1", "label": "Annie · 美式女声"},
-    {"id": "Beth_v3.1", "label": "Beth · 美式女声"},
-    {"id": "Betty_v3.1", "label": "Betty · 美式女声"},
-    {"id": "Cally_v3.1", "label": "Cally · 美式女声"},
-    {"id": "Cindy_v3.1", "label": "Cindy · 美式女声"},
-    {"id": "Donna_v3.1", "label": "Donna · 美式女声"},
-    {"id": "Andy_v3.1", "label": "Andy · 美式男声"},
-    {"id": "Brian_v3.1", "label": "Brian · 美式男声"},
-    {"id": "David_v3.1", "label": "David · 美式男声"},
-    {"id": "Emily_v3.1", "label": "Emily · 英式女声"},
-    {"id": "Luna_v3.1", "label": "Luna · 英式女声"},
-    {"id": "Eric_v3.1", "label": "Eric · 英式男声"},
-    {"id": "Luca_v3.1", "label": "Luca · 英式男声"},
+    {"id": "Ava_v3.1", "label": "Ava · American, female"},
+    {"id": "Abby_v3.1", "label": "Abby · American, female"},
+    {"id": "Annie_v3.1", "label": "Annie · American, female"},
+    {"id": "Beth_v3.1", "label": "Beth · American, female"},
+    {"id": "Betty_v3.1", "label": "Betty · American, female"},
+    {"id": "Cally_v3.1", "label": "Cally · American, female"},
+    {"id": "Cindy_v3.1", "label": "Cindy · American, female"},
+    {"id": "Donna_v3.1", "label": "Donna · American, female"},
+    {"id": "Andy_v3.1", "label": "Andy · American, male"},
+    {"id": "Brian_v3.1", "label": "Brian · American, male"},
+    {"id": "David_v3.1", "label": "David · American, male"},
+    {"id": "Emily_v3.1", "label": "Emily · British, female"},
+    {"id": "Luna_v3.1", "label": "Luna · British, female"},
+    {"id": "Eric_v3.1", "label": "Eric · British, male"},
+    {"id": "Luca_v3.1", "label": "Luca · British, male"},
 ]
 TTS_DEFAULT_VOICE = "Ava_v3.1"
 TTS_DEFAULT_MODEL = "qwen-audio-3.1-tts-flash"
@@ -84,7 +84,7 @@ def load_cfg() -> dict:
             for k, v in user.items():
                 if k == "providers":
                     for pk, pv in v.items():
-                        cfg["providers"].setdefault(pk, {}).update(pv)
+                        cfg["providers"].setdefault(pk, {}).update({**pv, **({"label": DEFAULT_CFG["providers"][pk]["label"]} if pk in DEFAULT_CFG["providers"] else {})})  # names always come from the code
                 else:
                     cfg[k] = v
         except Exception:
@@ -167,16 +167,16 @@ try:
     LESSONS = build_lessons()
     LESSON_ERR = ""
 except Exception as e:  # media folder missing
-    LESSONS, LESSON_ERR = [], f"读不到课程音频（{e}）。先双击项目文件夹里的「下载课程.command」，下载完退出回声再打开。也可以先在「我的素材」里用自己的音频练跟读。"
+    LESSONS, LESSON_ERR = [], f"Could not read the lesson audio ({e}). Double-click the download script in the project folder, then quit and reopen Echo. Meanwhile you can shadow your own audio in My Materials."
 
 
 def safe_media(rel: str) -> Path:
     base = media_dir().resolve()
     p = (base / rel).resolve()
     if base not in p.parents and p != base:
-        raise HTTPException(400, "路径不在资料文件夹里")
+        raise HTTPException(400, "That path is outside the materials folder.")
     if not p.is_file():
-        raise HTTPException(404, "找不到这个音频文件")
+        raise HTTPException(404, "Could not find this audio file.")
     return p
 
 
@@ -262,7 +262,7 @@ async def cloud_asr(samples: np.ndarray) -> str:
     """
     key = str((CFG["providers"].get("deepseek") or {}).get("api_key") or "").strip()
     if not key:
-        raise RuntimeError("没有 DeepSeek key")
+        raise RuntimeError("No DeepSeek key")
     async with httpx.AsyncClient(timeout=httpx.Timeout(20, connect=8), trust_env=False) as c:
         r = await c.post(
             DEEPSEEK_ASR_URL,
@@ -270,14 +270,14 @@ async def cloud_asr(samples: np.ndarray) -> str:
             files={"file": ("audio.wav", wav_bytes(samples), "audio/wav")},
         )
     if r.status_code != 200:
-        raise RuntimeError(f"DeepSeek 语音识别失败 {r.status_code}：{r.text[:200]}")
+        raise RuntimeError(f"DeepSeek speech recognition failed {r.status_code}: {r.text[:200]}")
     try:
         data = r.json()
     except Exception as e:
-        raise RuntimeError("DeepSeek 语音识别的返回不是 JSON") from e
+        raise RuntimeError("DeepSeek speech recognition did not return JSON") from e
     text = str(data.get("text") or "").strip() if isinstance(data, dict) else ""
     if not text:
-        raise RuntimeError("DeepSeek 语音识别没有返回文字")
+        raise RuntimeError("DeepSeek speech recognition returned no text")
     return text
 
 
@@ -630,7 +630,7 @@ def stuck_points(words: list[list], spans: list[tuple[float, float]]) -> list[di
 
 # ---------------------------------------------------------------- recordings archive
 CURVE_KINDS = {"talk", "baseline", "r432", "solo"}  # free monologues: the only kinds whose metrics go on the curves
-KINDS = CURVE_KINDS | {"chat", "shadow", "chunk", "review", "pron", "course"}
+KINDS = CURVE_KINDS | {"chat", "shadow", "chunk", "review", "pron", "course", "dictation", "words"}
 REC_INDEX: dict[str, dict] = {}
 
 
@@ -679,7 +679,7 @@ def save_recording(raw: bytes, filename: str, samples: np.ndarray, res: dict, te
 
 def rec_path(rid: str, suffix: str) -> Path:
     if not re.fullmatch(r"[\w-]+", rid) or rid not in REC_INDEX:
-        raise HTTPException(404, "找不到这条录音")
+        raise HTTPException(404, "Could not find this recording.")
     return RECS / (REC_INDEX[rid]["audio"] if suffix == "audio" else rid + ".json")
 
 
@@ -740,7 +740,7 @@ def transcribe_file(prio: int, rel: str) -> None:
         JOBS.put((prio, _seq[0], rel))
         return
     if proc.returncode != 0 or not tpath(rel).exists():
-        raise RuntimeError(((err or "转写进程失败").strip().splitlines() or ["转写进程失败"])[-1][:200])
+        raise RuntimeError(((err or "Transcription failed").strip().splitlines() or ["Transcription failed"])[-1][:200])
     JOB_STATE[rel] = "done"
 
 
@@ -795,19 +795,43 @@ def my_dir() -> Path:
 
 
 def materials() -> list[dict]:
-    """Audio files in <media_dir>/我的素材/, newest first. Not lessons: they have no number, phrase or progress flags."""
+    """Audio and text files under <media_dir>/我的素材/, in subfolders too. Not lessons: they have no number, phrase or progress flags.
+    folder = the subfolder they sit in ('' for the top); kind = audio | text (text needs no subtitles)."""
     d = my_dir()
     if not d.is_dir():
         return []
     out = []
-    for p in d.iterdir():
-        if not p.is_file() or p.name.startswith(".") or p.suffix.lower() not in AUDIO_EXT:
+    for p in d.rglob("*"):
+        if not p.is_file() or any(part.startswith(".") for part in p.relative_to(d).parts):
             continue
-        rel = f"{MY_DIR}/{p.name}"
+        ext = p.suffix.lower()
+        if ext not in AUDIO_EXT and ext != ".txt":
+            continue
+        rel = f"{MY_DIR}/{p.relative_to(d).as_posix()}"
         st = p.stat()
+        kind = "text" if ext == ".txt" else "audio"
         out.append({"f": rel, "t": re.sub(r"[\s_]+", " ", p.stem).strip() or p.stem, "size": st.st_size, "added": st.st_mtime,
-                    "status": "done" if tpath(rel).exists() else JOB_STATE.get(rel, "missing")})
+                    "folder": p.parent.relative_to(d).as_posix() if p.parent != d else "", "kind": kind,
+                    "status": "done" if kind == "text" or tpath(rel).exists() else JOB_STATE.get(rel, "missing")})
     return sorted(out, key=lambda m: -m["added"])
+
+
+def my_folders() -> list[str]:
+    d = my_dir()
+    if not d.is_dir():
+        return []
+    return sorted(p.relative_to(d).as_posix() for p in d.rglob("*") if p.is_dir() and not any(x.startswith(".") for x in p.relative_to(d).parts))
+
+
+def my_subdir(folder: str) -> Path:
+    """A subfolder of 我的素材 named by the learner; never outside it."""
+    d = my_dir()
+    parts = [_BAD_NAME.sub("_", x).strip(" .") for x in str(folder or "").replace("\\", "/").split("/")]
+    parts = [x for x in parts if x and x != ".."]
+    sub = d.joinpath(*parts) if parts else d
+    if d.resolve() not in [sub.resolve(), *sub.resolve().parents]:
+        raise HTTPException(400, "That folder is outside My Materials.")
+    return sub
 
 
 def free_name(d: Path, name: str) -> Path:
@@ -854,31 +878,31 @@ def log_usage(p: dict, usage: dict | None) -> None:
 
 # ---------------------------------------------------------------- offline dictionary (ECDICT)
 DICT_DB = DATA / "dict" / "ecdict.sqlite"
-DICT_MISSING = "离线词典还没建好：在项目文件夹运行 .venv/bin/python tools/build_dict.py"
+DICT_MISSING = "The offline dictionary is not built yet: in the project folder run .venv/bin/python tools/build_dict.py"
 DICT_TAGS = {
-    "zk": "中考",
-    "gk": "高考",
-    "cet4": "四级",
-    "cet6": "六级",
-    "ky": "考研",
-    "toefl": "托福",
-    "ielts": "雅思",
+    "zk": "zk",
+    "gk": "gk",
+    "cet4": "CET-4",
+    "cet6": "CET-6",
+    "ky": "ky",
+    "toefl": "TOEFL",
+    "ielts": "IELTS",
     "gre": "GRE",
 }
 FORM_TYPES = {
-    "p": "过去式",
-    "d": "过去分词",
-    "i": "现在分词",
-    "3": "第三人称单数",
-    "s": "复数",
-    "r": "比较级",
-    "t": "最高级",
+    "p": "past tense",
+    "d": "past participle",
+    "i": "-ing form",
+    "3": "-s form",
+    "s": "plural",
+    "r": "comparative",
+    "t": "superlative",
 }
 FORM_TYPE_ORDER = ("p", "d", "i", "3", "s", "r", "t")
 
 
 def _dict_norm(w: str) -> str:
-    """小写、统一撇号、去掉首尾非字母字符，再去掉结尾的 's。"""
+    """Lower case, one kind of apostrophe, no leading/trailing non-letters, no final 's."""
     w = (w or "").lower().replace("’", "'")
     while w and not w[0].isalpha():
         w = w[1:]
@@ -925,7 +949,7 @@ def _dict_rows(con: sqlite3.Connection, k: str) -> list:
 
 
 def _dict_from_forms(con: sqlite3.Connection, form: str):
-    """在 forms 里找 form 的原形；多个候选时取原形词频非 0 且最小的。"""
+    """The base form of `form` from the forms table; with several candidates, the most frequent base form."""
     best = None
     for lemma, types in con.execute(
         "SELECT lemma, types FROM forms WHERE form = ? ORDER BY rowid", (form,)
@@ -981,7 +1005,7 @@ def _dict_lookup(con: sqlite3.Connection, norm: str) -> dict:
 
     types = _dict_types(types_raw) if lemma_name else []
     out["form_zh"] = (
-        f"{lemma_row[0]} 的" + "/".join(FORM_TYPES[t] for t in types) if lemma_row and types else ""
+        "/".join(FORM_TYPES[t] for t in types) + f" of {lemma_row[0]}" if lemma_row and types else ""
     )
     out["lemma"] = _dict_summary(lemma_row) if lemma_row else None
     return out
@@ -1009,7 +1033,7 @@ def dict_lookup(w: str) -> dict:
 def provider(name: str) -> dict:
     p = CFG["providers"].get(name)
     if not p or not p.get("api_key") or not p.get("model"):
-        raise HTTPException(400, f"还没在设置里填好「{(p or {}).get('label', name)}」的 API key 和模型名。")
+        raise HTTPException(400, f"Add the API key and model for {(p or {}).get('label', name)} in Settings first.")
     return p
 
 
@@ -1029,7 +1053,7 @@ def extract_json(text: str):
             return json.loads(text[a : b + 1])
         except Exception:
             pass
-    raise HTTPException(502, "AI 返回的格式不对，再试一次。")
+    raise HTTPException(502, "The AI answer came back in the wrong format. Try again.")
 
 
 async def chat_completion(p: dict, messages: list, want_json: bool, stream: bool = False, temperature: float = 0.6, think: bool = True) -> str:
@@ -1047,7 +1071,7 @@ async def chat_completion(p: dict, messages: list, want_json: bool, stream: bool
             if not stream:
                 r = await c.post(url, json=body, headers=headers)
                 if r.status_code >= 400:
-                    raise HTTPException(502, f"{p.get('label')} 返回错误 {r.status_code}：{r.text[:300]}")
+                    raise HTTPException(502, f"{p.get('label')} returned an error {r.status_code}: {r.text[:300]}")
                 data = r.json()
                 log_usage(p, data.get("usage"))
                 return data["choices"][0]["message"]["content"] or ""
@@ -1055,7 +1079,7 @@ async def chat_completion(p: dict, messages: list, want_json: bool, stream: bool
             async with c.stream("POST", url, json=body, headers=headers) as r:
                 if r.status_code >= 400:
                     txt = (await r.aread()).decode("utf-8", "ignore")
-                    raise HTTPException(502, f"{p.get('label')} 返回错误 {r.status_code}：{txt[:300]}")
+                    raise HTTPException(502, f"{p.get('label')} returned an error {r.status_code}: {txt[:300]}")
                 async for line in r.aiter_lines():
                     if not line.startswith("data:"):
                         continue
@@ -1073,7 +1097,7 @@ async def chat_completion(p: dict, messages: list, want_json: bool, stream: bool
             log_usage(p, usage)
             return "".join(parts)
     except httpx.HTTPError as e:
-        raise HTTPException(502, f"连不上 {p.get('label')}：{e.__class__.__name__}。检查网络和接口地址。")
+        raise HTTPException(502, f"Could not reach {p.get('label')}: {e.__class__.__name__}. Check the network and the API address.")
 
 
 # ---------------------------------------------------------------- TTS
@@ -1087,12 +1111,12 @@ def tts_conf(require_on: bool = True) -> dict:
     """The TTS provider, falling back to the Qwen-Omni key when its own key is blank."""
     p = CFG["providers"].get("tts") or {}
     if require_on and not p.get("on"):
-        raise HTTPException(400, "还没有开启百炼语音合成。请到「设置 › 朗读声音」里切到百炼语音合成。")
+        raise HTTPException(400, "Bailian text-to-speech is off. Turn it on in Settings › Read-aloud voice.")
     key = str(p.get("api_key") or "").strip()
     if not key:
         key = str((CFG["providers"].get("omni") or {}).get("api_key") or "").strip()
     if not key:
-        raise HTTPException(400, "百炼语音合成没有可用的 API key。请在设置里填写，或先配好 Qwen-Omni 的 key。")
+        raise HTTPException(400, "Bailian text-to-speech has no API key. Add one in Settings, or set up the Qwen-Omni key first.")
     return {
         "api_key": key,
         "base_url": str(p.get("base_url") or "https://dashscope.aliyuncs.com/api/v1").strip().rstrip("/"),
@@ -1175,17 +1199,17 @@ async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, 
                 except Exception:
                     detail = r.text[:200]
                 if code == "AllocationQuota.FreeTierOnly":
-                    detail = "百炼账号的免费额度已用完，请充值，或在百炼控制台关闭「仅使用免费额度」模式。"
+                    detail = "The free Bailian quota is used up. Top up, or turn off free-quota-only mode in the Bailian console."
                 elif code == "InvalidApiKey":
-                    detail = "百炼 API key 无效，请重新填写。"
+                    detail = "The Bailian API key is not valid. Enter it again."
                 detail = re.sub(r"sk-[A-Za-z0-9_-]+", "sk-***", detail)[:200]
-                raise HTTPException(502, f"百炼语音合成失败（{r.status_code}）：{detail or '接口返回错误'}")
+                raise HTTPException(502, f"Bailian text-to-speech failed ({r.status_code}): {detail or 'the service returned an error'}")
             try:
                 data = r.json()
             except ValueError:
-                raise HTTPException(502, "百炼语音合成返回的不是 JSON。")
+                raise HTTPException(502, "Bailian text-to-speech did not return JSON.")
             if not isinstance(data, dict):
-                raise HTTPException(502, "百炼语音合成返回的格式不对。")
+                raise HTTPException(502, "Bailian text-to-speech returned an unexpected format.")
             audio = (data.get("output") or {}).get("audio") or {}
             audio_url = str(audio.get("url") or "")
             b64 = str(audio.get("data") or "")
@@ -1193,25 +1217,25 @@ async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, 
             if audio_url:
                 a = await c.get(audio_url)
                 if a.status_code >= 400:
-                    raise HTTPException(502, f"下载百炼合成音频失败（{a.status_code}）。")
+                    raise HTTPException(502, f"Could not download the Bailian audio ({a.status_code}).")
                 raw, content_type = a.content, a.headers.get("content-type", "")
             elif b64:
                 raw = base64.b64decode(b64.split(",", 1)[-1])
             else:
-                raise HTTPException(502, "百炼没有返回音频，请稍后再试。")
+                raise HTTPException(502, "Bailian returned no audio. Try again later.")
     except HTTPException:
         raise
     except httpx.TimeoutException:
-        raise HTTPException(502, "百炼语音合成超时（20 秒），请稍后再试。")
+        raise HTTPException(502, "Bailian text-to-speech timed out (20 s). Try again later.")
     except httpx.InvalidURL:
-        raise HTTPException(502, "百炼语音合成的接口地址不对，请检查设置。")
+        raise HTTPException(502, "The Bailian text-to-speech address is wrong. Check Settings.")
     except httpx.HTTPError as e:
-        raise HTTPException(502, f"连不上百炼语音合成：{e.__class__.__name__}。检查网络后重试。")
+        raise HTTPException(502, f"Could not reach Bailian text-to-speech: {e.__class__.__name__}. Check the network and try again.")
     except (ValueError, base64.binascii.Error):
-        raise HTTPException(502, "百炼返回的音频数据解不开。")
+        raise HTTPException(502, "Could not decode the Bailian audio.")
 
     if not raw:
-        raise HTTPException(502, "百炼返回了空音频，请稍后再试。")
+        raise HTTPException(502, "Bailian returned empty audio. Try again later.")
     ext, mime = _tts_audio_type(raw, content_type, audio_url)
     path = TTS_CACHE / f"{digest}.{ext}"
     tmp = TTS_CACHE / f".{digest}.{os.getpid()}.{time.time_ns()}.tmp"
@@ -1236,14 +1260,14 @@ async def api_tts(req: Request):
     try:
         body = await req.json()
     except ValueError:
-        raise HTTPException(400, "请求格式不对，需要 JSON。")
+        raise HTTPException(400, "Bad request: JSON expected.")
     if not isinstance(body, dict):
-        raise HTTPException(400, "请求格式不对，需要 JSON 对象。")
+        raise HTTPException(400, "Bad request: a JSON object expected.")
     text = str(body.get("text") or "").strip()
     if not text:
-        raise HTTPException(400, "要朗读的文字是空的。")
+        raise HTTPException(400, "There is no text to read aloud.")
     if len(text) > 600:
-        raise HTTPException(400, f"一次最多朗读 600 个字符（现在是 {len(text)} 个），请分段。")
+        raise HTTPException(400, f"Read-aloud takes at most 600 characters at a time (this is {len(text)}). Split it up.")
     p = tts_conf()
     voice = str(body.get("voice") or p["voice"]).strip() or p["voice"]
     path, mime = await tts_audio(text, voice, p["model"], p["base_url"], p["api_key"])
@@ -1297,22 +1321,22 @@ def api_transcribe_all():
 
 @app.get("/api/materials")
 def api_materials():
-    """The learner's own audio. Files dropped into the folder by hand are picked up here and queued for subtitles,
-    ahead of the lesson backlog: the learner just added them and wants to practise them."""
+    """The learner's own audio and texts. Audio dropped into the folder by hand is picked up here and queued for subtitles,
+    ahead of the lesson backlog: the learner just added it and wants to practise it."""
     items = materials()
     for m in items:
         if m["status"] == "missing":
             enqueue(m["f"], front=True)
             m["status"] = JOB_STATE.get(m["f"], "missing")
-    return {"dir": str(my_dir()), "items": items, "exts": sorted(AUDIO_EXT)}
+    return {"dir": str(my_dir()), "items": items, "folders": my_folders(), "exts": sorted(AUDIO_EXT)}
 
 
 @app.post("/api/materials")
-async def api_materials_add(files: list[UploadFile] = File(...)):
-    bad = [f.filename for f in files if Path(f.filename or "").suffix.lower() not in AUDIO_EXT]
+async def api_materials_add(files: list[UploadFile] = File(...), folder: str = Form("")):
+    bad = [f.filename for f in files if Path(f.filename or "").suffix.lower() not in AUDIO_EXT | {".txt"}]
     if bad:
-        raise HTTPException(400, "这些文件不是支持的音频格式：" + "、".join(bad) + "。支持 mp3、m4a、wav、flac、ogg、mp4 等。")
-    d = my_dir()
+        raise HTTPException(400, "These files are not a supported audio or text format: " + ", ".join(bad) + ". Use mp3, m4a, wav, flac, ogg, mp4 or txt.")
+    d = my_subdir(folder)
     d.mkdir(parents=True, exist_ok=True)
     added = []
     for f in files:
@@ -1325,9 +1349,45 @@ async def api_materials_add(files: list[UploadFile] = File(...)):
 
         await run_blocking(copy)
         part.replace(dest)
-        added.append(f"{MY_DIR}/{dest.name}")
-        enqueue(added[-1], front=True)
+        added.append(f"{MY_DIR}/{dest.relative_to(my_dir()).as_posix()}")
+        if dest.suffix.lower() != ".txt":
+            enqueue(added[-1], front=True)
     return {"added": added, **api_materials()}
+
+
+@app.post("/api/materials/text")
+async def api_materials_text(req: Request):
+    """Paste text: saved as <title>.txt in the chosen folder, practised sentence by sentence with read-aloud."""
+    body = await req.json()
+    text = str(body.get("text") or "").strip()
+    if not re.search(r"[A-Za-z]", text):
+        raise HTTPException(400, "Paste some English text first.")
+    if len(text) > 50000:
+        raise HTTPException(400, "That text is too long. Paste at most 50,000 characters at a time.")
+    title = str(body.get("title") or "").strip() or " ".join(re.findall(r"[A-Za-z']+", text)[:6]) or "text"
+    d = my_subdir(str(body.get("folder") or ""))
+    d.mkdir(parents=True, exist_ok=True)
+    dest = free_name(d, title[:60] + ".txt")
+    dest.write_text(text, "utf-8")
+    return {"added": [f"{MY_DIR}/{dest.relative_to(my_dir()).as_posix()}"], **api_materials()}
+
+
+@app.get("/api/materials/text")
+def api_materials_text_get(path: str):
+    p = safe_media(path)
+    if p.suffix.lower() != ".txt":
+        raise HTTPException(400, "Not a text file.")
+    return {"text": p.read_text("utf-8", errors="replace")}
+
+
+@app.post("/api/materials/folder")
+async def api_materials_folder(req: Request):
+    body = await req.json()
+    name = str(body.get("name") or "").strip()
+    if not name:
+        raise HTTPException(400, "Give the folder a name.")
+    my_subdir(name).mkdir(parents=True, exist_ok=True)
+    return api_materials()
 
 
 @app.post("/api/materials/reveal")
@@ -1361,11 +1421,11 @@ async def api_stt(audio: UploadFile = File(...), ref: str = Form(""), kind: str 
     try:
         samples = decode_audio(raw)
     except Exception:
-        raise HTTPException(400, "这段录音解不开，再录一次试试。")
+        raise HTTPException(400, "Could not decode this recording. Record it again.")
     if len(samples) < SR * 0.3 or speech_seconds(samples) < 0.25:
         return {"text": "", "words": []}
     if kind and kind not in KINDS:
-        raise HTTPException(400, "未知的录音类型")
+        raise HTTPException(400, "Unknown recording type")
     try:
         parsed = json.loads(meta) if len(meta) < 4000 else {}
     except Exception:
@@ -1424,7 +1484,7 @@ async def api_pitch(audio: UploadFile = File(...)):
     try:
         samples = decode_audio(raw)
     except Exception:
-        raise HTTPException(400, "这段录音解不开，再录一次试试。")
+        raise HTTPException(400, "Could not decode this recording. Record it again.")
     return {"hop": PITCH_HOP / SR, "f0": await run_blocking(lambda: pitch_track(samples))}
 
 
@@ -1469,12 +1529,11 @@ async def api_ai_text(req: Request):
     p = provider(name)
     msgs = body.get("messages") or [{"role": "user", "content": body.get("prompt", "")}]
     want_json = bool(body.get("json"))
-    if want_json:
-        note = "Reply with one valid JSON value only, no markdown fences, no extra text."
-        if msgs and msgs[0].get("role") == "system":
-            msgs = [{"role": "system", "content": msgs[0]["content"] + "\n\n" + note}] + msgs[1:]
-        else:
-            msgs = [{"role": "system", "content": note}] + msgs
+    note = EN_RULE + ("\nReply with one valid JSON value only, no markdown fences, no extra text." if want_json else "")
+    if msgs and msgs[0].get("role") == "system":
+        msgs = [{"role": "system", "content": msgs[0]["content"] + "\n\n" + note}] + msgs[1:]
+    else:
+        msgs = [{"role": "system", "content": note}] + msgs
     think = body.get("think", True) is not False
     # cache: same model + prompt → same answer from disk, no second charge. cache_only: answer only if cached.
     key = hashlib.sha256(json.dumps([p["model"], msgs, want_json, think], ensure_ascii=False).encode()).hexdigest()[:32]
@@ -1485,6 +1544,9 @@ async def api_ai_text(req: Request):
         return {"miss": True}
     else:
         text = await chat_completion(p, msgs, want_json, temperature=float(body.get("temperature", 0.6)), think=think)
+        if CJK.search(text):  # English-only app: one more try when any Chinese slips into the answer
+            text = await chat_completion(p, msgs + [{"role": "assistant", "content": text}, {"role": "user", "content": EN_RULE + " Write your answer again in English only, same format."}],
+                                         want_json, temperature=float(body.get("temperature", 0.6)), think=think)
         if body.get("cache") and text.strip():
             cpath.write_text(json.dumps({"t": int(time.time()), "text": text}, ensure_ascii=False), "utf-8")
     return {"json": extract_json(text)} if want_json else {"text": text}
@@ -1498,7 +1560,7 @@ async def api_ai_audio(audio: UploadFile = File(...), prompt: str = Form(...), w
     try:
         samples = decode_audio(raw)
     except Exception:
-        raise HTTPException(400, "这段录音解不开，再录一次试试。")
+        raise HTTPException(400, "Could not decode this recording. Record it again.")
     if len(samples) > SR * 240:
         samples = samples[: SR * 240]
     b64 = base64.b64encode(wav_bytes(samples)).decode()
@@ -1507,17 +1569,20 @@ async def api_ai_audio(audio: UploadFile = File(...), prompt: str = Form(...), w
             "role": "user",
             "content": [
                 {"type": "input_audio", "input_audio": {"data": f"data:;base64,{b64}", "format": "wav"}},
-                {"type": "text", "text": prompt + ("\nReply with one valid JSON value only, no markdown fences." if want_json else "")},
+                {"type": "text", "text": prompt + "\n" + EN_RULE + ("\nReply with one valid JSON value only, no markdown fences." if want_json else "")},
             ],
         }
     ]
     text = await chat_completion(p, msgs, bool(want_json), stream=True, temperature=0.3)
+    if CJK.search(text):  # the audio model slipped into Chinese: ask once more for English only
+        msgs += [{"role": "assistant", "content": text}, {"role": "user", "content": "Rewrite your answer in simple English only. No Chinese at all. Same format."}]
+        text = await chat_completion(p, msgs, bool(want_json), stream=True, temperature=0.3)
     return {"json": extract_json(text)} if want_json else {"text": text}
 
 
 BACKUPS = DATA / "backups"
 BACKUP_KEEP = 30
-STATE_KEYS = ("days", "lessons", "srs", "cards", "errs", "shadow")
+STATE_KEYS = ("days", "lessons", "srs", "cards", "errs", "shadow", "words", "redo")
 
 
 def state_size(d: dict) -> int:
@@ -1550,7 +1615,7 @@ async def api_state_save(req: Request):
     LAST_ACTIVE[0] = time.time()
     body = await req.json()
     if not isinstance(body, dict):
-        raise HTTPException(400, "进度格式不对，没有保存。")
+        raise HTTPException(400, "Progress data was malformed and was not saved.")
     try:
         cur = json.loads(STATE_PATH.read_text("utf-8")) if STATE_PATH.exists() else {}
     except ValueError:
@@ -1560,7 +1625,7 @@ async def api_state_save(req: Request):
     # A page that failed to load the progress starts from an empty state; its first save must not wipe the file.
     # Real deletions go one card or error at a time, so losing half of a sizeable state in one save is refused.
     if cur and state_size(cur) >= 10 and state_size(body) < state_size(cur) * 0.5:
-        raise HTTPException(409, "这次保存会丢掉一半以上的进度，已拒绝。请重新载入页面（⌘R）。")
+        raise HTTPException(409, "This save would lose more than half of your progress, so it was refused. Reload the page (⌘R).")
     if cur is not None:
         state_backup()
     tmp = STATE_PATH.with_suffix(".tmp")
@@ -1571,25 +1636,25 @@ async def api_state_save(req: Request):
 
 def anki_rows(srs: dict) -> list[list[str]]:
     """One row per card for Anki's text import: front (what the review shows), back (the English), source, tags.
-    Fronts follow the app's own review: cloze sentence for word cards, Chinese plus the frame for template cards,
-    Chinese for the rest. Cards with nothing to show on the front are left out."""
+    Fronts follow the app's own review: cloze sentence for word cards, the English cue plus the frame for template cards,
+    the English cue for the rest. Cards with nothing to show on the front are left out."""
     def clean(s) -> str:
         return re.sub(r"\s+", " ", str(s or "")).strip().replace("\t", " ")
     rows = []
     for v in sorted(srs.values(), key=lambda v: v.get("t", 0)):
-        en, zh = clean(v.get("en")), clean(v.get("zh"))
+        en, cue = clean(v.get("en")), clean(v.get("cue"))
         if not en:
             continue
         if v.get("cloze"):
             w = re.escape(str(v["cloze"]))
-            front = re.sub(r"(^|[^A-Za-z])" + w + r"(?![A-Za-z])", r"\1_____", en, count=1) + (f"<br><small>{zh}</small>" if zh else "")
+            front = re.sub(r"(^|[^A-Za-z])" + w + r"(?![A-Za-z])", r"\1_____", en, count=1)
             tag = "kaikou::word"
-        elif v.get("tpl"):
-            front = (zh or "") + f"<br><small>用句型：{clean(v['tpl'])}</small>"
+        elif v.get("tpl") and cue:
+            front = cue + f"<br><small>Pattern: {clean(v['tpl'])}</small>"
             tag = "kaikou::pattern"
-        elif zh:
-            front = zh
-            tag = "kaikou::" + ("gap" if re.match(r"(卡壳|求助|改错) · ", v.get("src", "")) else "chunk")
+        elif cue:
+            front = cue
+            tag = "kaikou::chunk"
         else:
             continue
         rows.append([front, en, clean(v.get("src")), tag])
@@ -1604,9 +1669,9 @@ def api_export_anki():
     srs = state.get("srs") or {}
     rows = anki_rows(srs)
     if not rows:
-        raise HTTPException(400, "语块本里还没有能导出的卡片（没有中文意思的卡片不导出）。")
-    out = Path.home() / "Downloads" / f"回声-Anki-{time.strftime('%Y%m%d-%H%M')}.txt"
-    head = "#separator:tab\n#html:true\n#columns:正面\t背面\t来源\tTags\n#tags column:4\n"
+        raise HTTPException(400, "No phrase cards to export yet. Cards get an English cue the first time you review them; only those are exported.")
+    out = Path.home() / "Downloads" / f"Echo-Anki-{time.strftime('%Y%m%d-%H%M')}.txt"
+    head = "#separator:tab\n#html:true\n#columns:Front\tBack\tSource\tTags\n#tags column:4\n"
     out.write_text(head + "\n".join("\t".join(r) for r in rows) + "\n", "utf-8")
     return {"path": str(out), "name": out.name, "n": len(rows), "skipped": len(srs) - len(rows)}
 
@@ -1657,7 +1722,7 @@ async def api_config_test(req: Request):
     if name == "tts":
         p = tts_conf(require_on=False)
         path, _ = await tts_audio("Hello, this is a voice test.", p["voice"], p["model"], p["base_url"], p["api_key"], use_cache=False)
-        return {"ok": True, "reply": f"语音合成成功（{max(1, path.stat().st_size // 1024)} KB）"}
+        return {"ok": True, "reply": f"Speech made ({max(1, path.stat().st_size // 1024)} KB)"}
     p = provider(name)
     if name == "omni":
         # tiny audio: 0.5 s of silence
@@ -1674,15 +1739,15 @@ async def api_config_models(req: Request):
     name = (await req.json()).get("provider")
     p = CFG["providers"].get(name) or {}
     if not p.get("api_key"):
-        raise HTTPException(400, "先填 API key。")
+        raise HTTPException(400, "Enter the API key first.")
     try:
         async with httpx.AsyncClient(timeout=20) as c:
             r = await c.get(p["base_url"].rstrip("/") + "/models", headers={"Authorization": f"Bearer {p['api_key']}"})
         if r.status_code >= 400:
-            raise HTTPException(502, f"获取模型列表失败 {r.status_code}：{r.text[:200]}")
+            raise HTTPException(502, f"Could not get the model list {r.status_code}: {r.text[:200]}")
         return {"models": sorted(m.get("id") for m in r.json().get("data", []) if m.get("id"))}
     except httpx.HTTPError as e:
-        raise HTTPException(502, f"连不上：{e.__class__.__name__}")
+        raise HTTPException(502, f"Could not connect: {e.__class__.__name__}")
 
 
 @app.get("/api/usage")
@@ -1729,7 +1794,350 @@ def api_status():
         "stt": {"engine": "deepseek" if CFG.get("stt_engine") == "deepseek" and ds_key else "local"},
         "text_provider": CFG.get("text_provider"),
         "lesson_error": LESSON_ERR,
+        "lexicon": {"ready": LEX_DB.exists(), "building": LEX_STATE["building"], "error": LEX_STATE["error"]},
+        "morning": MORNING_PLIST.exists(),
     }
+
+
+# ---------------------------------------------------------------- English-only word data (Look Up, daily words, dictation)
+LEX_DB = DATA / "dict" / "lexicon.sqlite"
+LOOKUP_CACHE = DATA / "lookup"
+LOOKUP_CACHE.mkdir(parents=True, exist_ok=True)
+LEX_STATE = {"building": False, "error": ""}
+CEFR = ["A1", "A2", "B1", "B2", "C1", "C2"]
+CJK = re.compile("[\\u3000-\\u303f\\u3400-\\u9fff\\uff00-\\uffef]")
+# Grammar words: never offered as words to learn, always allowed in definitions.
+FUNCTION_WORDS = set("""a an the be am is are was were been being do does did done have has had having i you he she it we they me him her
+us them my your his its our their mine yours hers ours theirs this that these those who whom whose which what where when why how
+and or but if so because as than then of to in on at by for from with about into onto over under up down out off not no yes
+can could will would shall should may might must 's 't 'd 'll 're 've 'm there here all any some each every both either neither
+one two three four five six seven eight nine ten first second other another such very too also just only""".split())
+
+
+def lex_build_async() -> None:
+    """Build lexicon.sqlite in the background (downloads CMUdict and the CEFR lists the first time)."""
+    if LEX_STATE["building"] or LEX_DB.exists():
+        return
+
+    def run():
+        LEX_STATE.update(building=True, error="")
+        import subprocess
+        import sys
+
+        r = subprocess.run([sys.executable, str(ROOT / "tools" / "build_lexicon.py")], capture_output=True, text=True)
+        LEX_STATE.update(building=False, error="" if r.returncode == 0 else (r.stderr or r.stdout)[-300:])
+        lex_con.cache_clear()
+
+    threading.Thread(target=run, daemon=True).start()
+
+
+@lru_cache(maxsize=1)
+def lex_con() -> sqlite3.Connection | None:
+    if not LEX_DB.exists():
+        return None
+    return sqlite3.connect(LEX_DB.resolve().as_uri() + "?mode=ro", uri=True, check_same_thread=False)
+
+
+def lex_need() -> sqlite3.Connection:
+    con = lex_con()
+    if con is None:
+        lex_build_async()
+        raise HTTPException(503, "The word list is still being set up (about a minute, the first time only). Try again shortly.")
+    return con
+
+
+def _norm_word(w: str) -> str:
+    w = (w or "").strip().lower().replace("’", "'").replace("‘", "'")
+    w = re.sub(r"^[^a-z0-9]+|[^a-z0-9]+$", "", w)
+    return re.sub(r"\s+", " ", w)
+
+
+@lru_cache(maxsize=20000)
+def lex_lemma(w: str) -> str:
+    """Dictionary form of a word: NGSL forms first, then simple suffix rules checked against the word list."""
+    w = _norm_word(w)
+    con = lex_con()
+    if not w or con is None:
+        return w
+    r = con.execute("SELECT lemma FROM form WHERE form = ?", (w,)).fetchone()
+    if r:
+        return r[0]
+    if con.execute("SELECT 1 FROM lex WHERE w = ?", (w,)).fetchone():
+        return w
+    for suf, add in (("ies", "y"), ("ied", "y"), ("es", ""), ("s", ""), ("ed", ""), ("ed", "e"), ("ing", ""), ("ing", "e"), ("er", ""), ("est", ""), ("ly", "")):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            base = w[: -len(suf)] + add
+            if con.execute("SELECT 1 FROM lex WHERE w = ?", (base,)).fetchone():
+                return base
+            if suf in ("ed", "ing") and len(base) > 3 and base[-1] == base[-2]:  # stopped -> stop
+                if con.execute("SELECT 1 FROM lex WHERE w = ?", (base[:-1],)).fetchone():
+                    return base[:-1]
+    return w
+
+
+def lex_ipa(text: str) -> str:
+    con = lex_con()
+    if con is None:
+        return ""
+    out = []
+    for t in re.findall(r"[a-z']+", _norm_word(text)):
+        r = con.execute("SELECT ipa FROM ipa WHERE w = ?", (t,)).fetchone()
+        if not r:
+            return ""
+        out.append(r[0])
+    return " ".join(out)
+
+
+def lex_info(w: str) -> dict:
+    con = lex_con()
+    norm = _norm_word(w)
+    lemma = lex_lemma(norm) if " " not in norm else norm
+    row = con.execute("SELECT rank, cefr, def FROM lex WHERE w = ?", (lemma,)).fetchone() if con else None
+    return {"w": norm, "lemma": lemma, "rank": row[0] if row else None, "cefr": row[1] if row else None,
+            "def": row[2] if row else "", "ipa": lex_ipa(norm) or lex_ipa(lemma)}
+
+
+def plain_word_ok(token: str, limit: int) -> bool:
+    """True when a word is inside the defining vocabulary: NGSL rank <= limit, or a grammar word or number."""
+    t = _norm_word(token)
+    if not t or t in FUNCTION_WORDS or t.isdigit():
+        return True
+    con = lex_con()
+    lemma = lex_lemma(t)
+    r = con.execute("SELECT rank, cefr FROM lex WHERE w = ?", (lemma,)).fetchone() if con else None
+    if not r:
+        return False
+    rank, cefr = r
+    return (rank is not None and rank <= limit) or (limit >= 2000 and cefr == "A1")
+
+
+def hard_words(text: str, head: str, limit: int) -> list[str]:
+    """Words in an explanation that are outside the defining vocabulary (the headword and its family excepted)."""
+    head_l = lex_lemma(_norm_word(head).split(" ")[0]) if head else ""
+    stem = head_l[:5]
+    bad = []
+    for t in re.findall(r"[A-Za-z][A-Za-z']*", text or ""):
+        tl = t.lower()
+        con = lex_con()
+        if t[0].isupper() and con and not con.execute("SELECT 1 FROM lex WHERE w = ?", (lex_lemma(tl),)).fetchone():
+            continue  # names of people and places
+        if stem and tl.startswith(stem):
+            continue
+        if not plain_word_ok(tl, limit) and tl not in bad:
+            bad.append(tl)
+    return bad
+
+
+def has_cjk(x) -> bool:
+    return bool(CJK.search(json.dumps(x, ensure_ascii=False) if not isinstance(x, str) else x))
+
+
+EN_RULE = ("Golden rule: write in English only. Never use Chinese or any other language, never give a translation, "
+           "not even in brackets. Use simple, very common words.")
+
+
+async def ai_json_en(messages: list, temperature: float = 0.5, think: bool = False):
+    """One JSON answer from the text provider; asked again once if any Chinese slipped in."""
+    p = provider(CFG.get("text_provider", "deepseek"))
+    msgs = [{"role": "system", "content": EN_RULE + "\nReply with one valid JSON value only, no markdown fences, no extra text."}] + messages
+    out = extract_json(await chat_completion(p, msgs, True, temperature=temperature, think=think))
+    if has_cjk(out):
+        msgs = msgs + [{"role": "assistant", "content": json.dumps(out, ensure_ascii=False)},
+                       {"role": "user", "content": "That has Chinese in it. Write it again in English only, same JSON shape."}]
+        out = extract_json(await chat_completion(p, msgs, True, temperature=temperature, think=think))
+    return out
+
+
+def _cache_get(key: str):
+    f = LOOKUP_CACHE / (hashlib.sha256(key.encode()).hexdigest()[:32] + ".json")
+    return (json.loads(f.read_text("utf-8")), f) if f.exists() else (None, f)
+
+
+LOOKUP_PROMPT = """Write a learner's dictionary entry for an adult learner who reads English well but is still learning to listen and speak.
+Word or phrase: "{q}"
+{facts}
+Return JSON:
+{{"word": "the headword as usually written (fix the spelling if it was misspelled; keep a phrase as a phrase)",
+ "pos": "part of speech, e.g. noun, verb, adjective, phrasal verb, idiom",
+ "meaning": "the one core meaning, 8 to 20 words, using only the 2,000 most common English words; do not use the word itself",
+ "also": "another very common meaning in the same simple words, or an empty string",
+ "picture": "one everyday scene in one sentence (8 to 20 simple words) where people naturally use this word",
+ "examples": [{{"kind": "spoken", "text": "something a person would really say"}}, {{"kind": "written", "text": "a sentence from an email, a sign or an article"}}, {{"kind": "my life", "text": "a sentence about a graduate student's daily life: classes, lab work, the campus, friends, food"}}],
+ "collocations": ["3 to 5 common word partners, 2 to 4 words each, containing the word"],
+ "family": [{{"word": "another word in the same family (not just -s, -ed, -ing)", "pos": "its part of speech"}}],
+ "synonyms": [{{"word": "a near-synonym", "diff": "how it is different, one short sentence in simple words"}}],
+ "opposite": "an opposite word or short phrase, or an empty string",
+ "check": {{"question": "one question that shows whether the learner really understands the meaning (not the spelling)", "options": ["three short answers"], "answer": 0, "why": "one sentence in simple words"}}}}
+Give 1 or 2 synonyms and at most 4 family words. The three examples must be natural modern American English."""
+
+
+async def lookup_card(q: str, sentence: str) -> dict:
+    info = lex_info(q)
+    facts = []
+    if info["def"]:
+        facts.append(f'A simple definition from our word list (you may improve it): "{info["def"]}"')
+    if sentence:
+        facts.append(f'The learner met it in this sentence; make the core meaning the one used there: "{sentence}"')
+    msgs = [{"role": "user", "content": LOOKUP_PROMPT.format(q=q, facts="\n".join(facts))}]
+    card = await ai_json_en(msgs, temperature=0.4)
+    if not isinstance(card, dict) or not card.get("meaning"):
+        raise HTTPException(502, "The word card came back empty. Try again.")
+    head = str(card.get("word") or q)
+    hard = hard_words(" ".join(str(card.get(k) or "") for k in ("meaning", "also", "picture")), head, 2000)
+    if len(hard) > 1:
+        msgs += [{"role": "assistant", "content": json.dumps(card, ensure_ascii=False)},
+                 {"role": "user", "content": "These words in meaning, also and picture are not common enough: " + ", ".join(hard)
+                  + ". Rewrite those three fields with more common words. Return the whole JSON again."}]
+        again = await ai_json_en(msgs, temperature=0.3)
+        if isinstance(again, dict) and again.get("meaning"):
+            card = again
+    card["ipa"] = lex_ipa(head) or lex_ipa(q)
+    card["cefr"] = lex_info(head)["cefr"] or info["cefr"]
+    card["rank"] = lex_info(head)["rank"] or info["rank"]
+    card["lemma"] = lex_lemma(head) if " " not in head.strip() else _norm_word(head)
+    return card
+
+
+SIMPLER = {
+    1: ('Explain "{w}" again for a learner who found this explanation too hard: "{meaning}". Use only the 1,000 most common English words, '
+        'sentences of at most 10 words. JSON: {{"lines": ["1 or 2 short sentences: what it means", "an everyday scene in 1 or 2 short sentences"]}}', 1000),
+    2: ('Show what "{w}" means ({meaning}) with a short everyday dialogue between two people, A and B, 4 lines, simple spoken English, '
+        'using "{w}" naturally once or twice. Then one line that starts "So, {w} means". JSON: {{"lines": ["A: ...", "B: ...", "A: ...", "B: ...", "So, {w} means ..."]}}', 1000),
+    3: ('Compare "{w}" ({meaning}) with a simpler word the learner already knows. Pick the closest word from this list if one fits, '
+        'otherwise a very common word: {known}. Say how they are alike and how they are different, in 2 or 3 short sentences, '
+        'with one tiny example for each. JSON: {{"compare": "the word you compared with", "lines": ["...", "..."]}}', 2000),
+}
+
+
+@app.post("/api/lookup")
+async def api_lookup(req: Request):
+    """Look Up card. body: {q, sentence?, mode: card|here|simpler|more, step?, known?, n?}. Every answer is kept on disk."""
+    mark_active()
+    body = await req.json()
+    q = re.sub(r"\s+", " ", str(body.get("q") or "")).strip()[:60]
+    if not q or not re.search(r"[A-Za-z]", q):
+        raise HTTPException(400, "Type an English word or phrase.")
+    if has_cjk(q):
+        raise HTTPException(400, "Type the English word or phrase. To find a word you don't know yet, describe it in simple English.")
+    lex_need()
+    mode = str(body.get("mode") or "card")
+    sentence = str(body.get("sentence") or "").strip()[:300]
+    if mode == "card":
+        hit, f = _cache_get("card\n" + _norm_word(q))
+        if hit:
+            return hit
+        card = await lookup_card(q, "")
+        f.write_text(json.dumps(card, ensure_ascii=False), "utf-8")
+        return card
+    if mode == "here":
+        hit, f = _cache_get("here\n" + _norm_word(q) + "\n" + sentence)
+        if hit:
+            return hit
+        out = await ai_json_en([{"role": "user", "content": f'What does "{q}" mean in this sentence: "{sentence}"? '
+                                 'JSON: {"here": "its meaning here, at most 15 simple words", "note": "if the word is used wrongly or unnaturally in the sentence, '
+                                 'one short sentence saying so and a better way; otherwise an empty string"}'}], temperature=0.3)
+        f.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+        return out
+    if mode == "simpler":
+        step = max(1, min(3, int(body.get("step") or 1)))
+        meaning = str(body.get("meaning") or "")[:200]
+        known = [str(k) for k in (body.get("known") or [])][:40]
+        tpl, limit = SIMPLER[step]
+        hit, f = _cache_get(f"simpler{step}\n{_norm_word(q)}\n" + (",".join(known) if step == 3 else ""))
+        if hit:
+            return hit
+        msgs = [{"role": "user", "content": tpl.format(w=q, meaning=meaning, known=", ".join(known) or "(none yet)")}]
+        out = await ai_json_en(msgs, temperature=0.5)
+        hard = hard_words(" ".join(map(str, out.get("lines") or [])), q, limit) if isinstance(out, dict) else []
+        if len(hard) > 1:
+            msgs += [{"role": "assistant", "content": json.dumps(out, ensure_ascii=False)},
+                     {"role": "user", "content": "Still too hard: " + ", ".join(hard) + ". Use more common words. Same JSON shape."}]
+            out = await ai_json_en(msgs, temperature=0.3)
+        f.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+        return out
+    if mode == "more":
+        n = max(1, int(body.get("n") or 1))
+        have = [str(x) for x in (body.get("have") or [])][:12]
+        hit, f = _cache_get(f"more{n}\n{_norm_word(q)}")
+        if hit:
+            return hit
+        out = await ai_json_en([{"role": "user", "content": f'Write 3 more natural example sentences with "{q}" in new everyday situations '
+                                 '(home, work, shopping, travel, friends). Not like these: ' + json.dumps(have, ensure_ascii=False)
+                                 + ' JSON: {"examples": ["...", "...", "..."]}'}], temperature=0.8)
+        f.write_text(json.dumps(out, ensure_ascii=False), "utf-8")
+        return out
+    raise HTTPException(400, "Unknown mode.")
+
+
+@app.post("/api/words/info")
+async def api_words_info(req: Request):
+    """Dictionary form, NGSL rank, CEFR level and IPA for each word: {words: [...]} -> {info: {word: {...}}}."""
+    body = await req.json()
+    lex_need()
+    words = [str(w) for w in (body.get("words") or [])][:400]
+    return {"info": {w: lex_info(w) for w in words}}
+
+
+@app.post("/api/words/pick")
+async def api_words_pick(req: Request):
+    """Next words to learn. body: {list: basic1000|level, level: A1..C2, exclude: [...], n}."""
+    body = await req.json()
+    con = lex_need()
+    exclude = {_norm_word(w) for w in (body.get("exclude") or [])}
+    exclude |= {lex_lemma(w) for w in list(exclude)}
+    n = max(1, min(30, int(body.get("n") or 5)))
+    out = []
+
+    def take(rows):
+        for (w,) in rows:
+            if len(out) >= n:
+                return
+            if w in exclude or w in FUNCTION_WORDS or len(w) < 3 or not re.fullmatch(r"[a-z][a-z'-]*", w):
+                continue
+            out.append(w)
+            exclude.add(w)
+
+    if body.get("list") == "basic1000":
+        take(con.execute("SELECT w FROM lex WHERE rank <= 1000 ORDER BY rank").fetchall())
+    else:
+        lvl = str(body.get("level") or "B1").upper()
+        start = CEFR.index(lvl) if lvl in CEFR else 2
+        for L in CEFR[start:]:
+            take(con.execute("SELECT w FROM lex WHERE cefr = ? ORDER BY rank IS NULL, rank, w", (L,)).fetchall())
+            if len(out) >= n:
+                break
+    return {"words": out}
+
+
+# ---------------------------------------------------------------- open Echo every morning (launchd)
+MORNING_LABEL = "local.lucas.echo.morning"
+MORNING_PLIST = Path.home() / "Library" / "LaunchAgents" / (MORNING_LABEL + ".plist")
+
+
+@app.post("/api/morning")
+async def api_morning(req: Request):
+    """{on: true} adds a launchd job that opens the Echo app at 8:00 every day; {on: false} removes it."""
+    import subprocess
+
+    body = await req.json()
+    uid = os.getuid()
+    subprocess.run(["launchctl", "bootout", f"gui/{uid}", str(MORNING_PLIST)], capture_output=True)
+    if body.get("on"):
+        MORNING_PLIST.parent.mkdir(parents=True, exist_ok=True)
+        MORNING_PLIST.write_text(f"""<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+  <key>Label</key><string>{MORNING_LABEL}</string>
+  <key>ProgramArguments</key><array><string>/usr/bin/open</string><string>-b</string><string>local.lucas.echo</string></array>
+  <key>StartCalendarInterval</key><dict><key>Hour</key><integer>8</integer><key>Minute</key><integer>0</integer></dict>
+</dict></plist>
+""", "utf-8")
+        r = subprocess.run(["launchctl", "bootstrap", f"gui/{uid}", str(MORNING_PLIST)], capture_output=True, text=True)
+        if r.returncode != 0:
+            raise HTTPException(500, "Could not set the 8:00 reminder: " + (r.stderr or "").strip()[:200])
+    else:
+        MORNING_PLIST.unlink(missing_ok=True)
+    return {"on": MORNING_PLIST.exists()}
 
 
 @app.exception_handler(HTTPException)
@@ -1754,5 +2162,6 @@ if __name__ == "__main__":
         transcribe_file_inproc(sys.argv[2])
         sys.exit(0)
     threading.Thread(target=warmup, daemon=True).start()
+    lex_build_async()
     api_transcribe_all()  # missing subtitles are generated in the background while the app sits idle
-    uvicorn.run(app, host="127.0.0.1", port=8765, log_level="warning")
+    uvicorn.run(app, host="127.0.0.1", port=int(os.environ.get("ECHO_PORT") or 8765), log_level="warning")

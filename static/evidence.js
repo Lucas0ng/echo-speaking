@@ -36,7 +36,7 @@ function chunkUses(recs) {
   const out = [];
   for (const [id, v] of bookChunks()) {
     const rec = free.find(r => r.t >= (v.t || 0) + DAY_MS / 2 && chunkIn(v.en, r.text));
-    if (rec) out.push({ id, en: v.en, zh: v.zh || '', rec });
+    if (rec) out.push({ id, en: v.en, zh: v.cue || '', rec });
   }
   return out.sort((a, b) => a.rec.t - b.rec.t);
 }
@@ -49,7 +49,7 @@ function weekSummary(recs) {
   const dayT = d => new Date(d + 'T12:00:00').getTime();
   const lines = [];
   const days = w => Object.keys(S.days).filter(d => active(d) && inW(dayT(d), w)).length;
-  lines.push({ k: 'days', text: '练了 ' + days(wk) + ' 天（上一周 ' + days(prev) + ' 天）' });
+  lines.push({ k: 'days', text: 'Practised ' + days(wk) + (days(wk) === 1 ? ' day' : ' days') + ' (last week ' + days(prev) + ')' });
 
   const curve = recs.filter(inCurve);
   const parts = [];
@@ -58,7 +58,7 @@ function weekSummary(recs) {
     if (a.length < 2 || b.length < 2) continue;
     parts.push(x.zh + ' ' + median(a).toFixed(x.digits) + ' → ' + median(b).toFixed(x.digits) + ' ' + x.unit);
   }
-  if (parts.length) lines.push({ k: 'metrics', text: '自由说话（中位数，上周 → 本周）：' + parts.join('，') });
+  if (parts.length) lines.push({ k: 'metrics', text: 'Free speaking (median, last week → this week): ' + parts.join(', ') });
 
   const cats = {};
   for (const e of Object.values(S.errs)) for (const s of e.seen || []) {
@@ -66,16 +66,16 @@ function weekSummary(recs) {
     if (inW(s.t, prev)) c[0]++; else if (inW(s.t, wk)) c[1]++;
   }
   const errParts = Object.entries(cats).filter(([, [a, b]]) => a || b).sort((x, y) => (y[1][0] - y[1][1]) - (x[1][0] - x[1][1]))
-    .slice(0, 3).map(([c, [a, b]]) => (ERR_CATS[c] || c) + ' ' + a + ' → ' + b + ' 次');
-  if (errParts.length) lines.push({ k: 'errors', text: '点评里抓到的错误（上周 → 本周）：' + errParts.join('，') });
+    .slice(0, 3).map(([c, [a, b]]) => (ERR_CATS[c] || c) + ' ' + a + ' → ' + b + ' times');
+  if (errParts.length) lines.push({ k: 'errors', text: 'Mistakes found in your reviews (last week → this week): ' + errParts.join(', ') });
 
   const rp = (S.repairs || []).filter(r => inW(r.t, wk));
-  if (rp.length) lines.push({ k: 'repairs', text: '点评前自己改对 ' + rp.filter(r => r.fixed).length + ' / ' + rp.length + ' 处' });
+  if (rp.length) lines.push({ k: 'repairs', text: 'Fixed by yourself before the review: ' + rp.filter(r => r.fixed).length + ' of ' + rp.length });
 
   const used = chunkUses(recs).filter(u => inW(u.rec.t, wk));
-  if (used.length) lines.push({ k: 'chunks', text: '第一次在自由说话里用出：' + used.map(u => '「' + u.en + '」').join('、') });
+  if (used.length) lines.push({ k: 'chunks', text: 'First time used in free speaking: ' + used.map(u => '"' + u.en + '"').join(', ') });
   const nounUsed = used.filter(u => S.srs[u.id]?.nf);
-  if (nounUsed.length) lines.push({ k: 'nouns', text: '其中名词说法：' + Object.entries(NOUN_LINE).map(([k, zh]) => zh + ' ' + nounUsed.filter(u => S.srs[u.id].nf.line === k).length + ' 个').join('，') });
+  if (nounUsed.length) lines.push({ k: 'nouns', text: 'Of these, noun phrases: ' + Object.entries(NOUN_LINE).map(([k, zh]) => zh + ' ' + nounUsed.filter(u => S.srs[u.id].nf.line === k).length).join(', ') });
   return lines;
 }
 
@@ -98,14 +98,14 @@ function milestones(recs) {
   const uses = chunkUses(recs);
   const fixed = (S.repairs || []).filter(r => r.fixed);
   return [
-    { id: 'min1', title: '不看稿连续说满 1 分钟', how: '开口说、自言自语、4/3/2 或基准录音里，一段说满 60 秒、80 词以上。', rec: mono.find(r => r.duration >= 60 && r.metrics.words >= 80) || null },
-    { id: 'min2', title: '不看稿讲满 2 分钟', how: '一段说满 120 秒、180 词以上（Part 2 话题或 4/3/2 第一遍最容易做到）。', rec: mono.find(r => r.duration >= 120 && r.metrics.words >= 180) || null },
-    { id: 'research', title: '用 1 分钟给外行讲清你的研究', how: '「进步」页的学术线基准录音，说满 100 词。', rec: mono.find(r => r.kind === 'baseline' && r.meta?.bid === 'research' && r.metrics.words >= 100) || null },
-    { id: 'chat30', title: '在 AI 对话里一口气说 30 个词以上', how: 'AI 对话里有一轮回答说满 30 词，不是只答一两句。', rec: first(r => r.kind === 'chat' && r.metrics.words >= 30) },
-    { id: 'fluent', title: '说 100 词以上，每百词的 um / uh 不超过 2 个', how: '一段 100 词以上的自由说话，填充词每百词 ≤ 2。', rec: mono.find(r => r.metrics.words >= 100 && r.metrics.fillers_per100 <= 2) || null },
-    { id: 'chunk', title: '第一次在自由说话里用出学过的语块', how: '语块本里的语块，学了之后在开口说、对话或自言自语里自己说出来。', rec: uses[0]?.rec || null, note: uses[0] ? '「' + uses[0].en + '」' : '' },
-    { id: 'task', title: '在 AI 对话里完成一个任务', how: 'AI 对话的每个场景都有一个任务，结束总结里判定「任务完成」。', rec: null, at: (S.chatTasks || []).find(x => x.done === 'yes')?.t ?? null, note: (S.chatTasks || []).find(x => x.done === 'yes')?.task ? '（' + (S.chatTasks || []).find(x => x.done === 'yes').task + '）' : '' },
-    { id: 'repair10', title: '点评前自己改对 10 处', how: '开口说点评前的「先自己改一处」，累计自己改对 10 次。', rec: null, at: fixed.length >= 10 ? fixed[9].t : null },
+    { id: 'min1', title: 'Speak for 1 full minute without notes', how: 'In Speaking, Talk to Yourself, 4/3/2 Retell or a baseline, one recording of 60 seconds or more and 80 words or more.', rec: mono.find(r => r.duration >= 60 && r.metrics.words >= 80) || null },
+    { id: 'min2', title: 'Speak for 2 full minutes without notes', how: 'One recording of 120 seconds or more and 180 words or more (round 1 of 4/3/2 Retell is the easiest place).', rec: mono.find(r => r.duration >= 120 && r.metrics.words >= 180) || null },
+    { id: 'research', title: 'Explain your research to a non-expert in 1 minute', how: 'The academic baseline recording on the Progress page, 100 words or more.', rec: mono.find(r => r.kind === 'baseline' && r.meta?.bid === 'research' && r.metrics.words >= 100) || null },
+    { id: 'chat30', title: 'Say 30 words or more in one AI Chat turn', how: 'One answer in AI Chat of 30 words or more, not just a few words.', rec: first(r => r.kind === 'chat' && r.metrics.words >= 30) },
+    { id: 'fluent', title: 'Say 100 words or more with at most 2 um / uh per 100 words', how: 'One free-speaking recording of 100 words or more with 2 or fewer fillers per 100 words.', rec: mono.find(r => r.metrics.words >= 100 && r.metrics.fillers_per100 <= 2) || null },
+    { id: 'chunk', title: 'Use a phrase you learned in free speaking', how: 'Say a phrase from Phrases on your own in Speaking, AI Chat or Talk to Yourself, after you learned it.', rec: uses[0]?.rec || null, note: uses[0] ? '"' + uses[0].en + '"' : '' },
+    { id: 'task', title: 'Reach a goal in AI Chat', how: 'Every AI Chat scene has a goal. The summary at the end says whether you reached it.', rec: null, at: (S.chatTasks || []).find(x => x.done === 'yes')?.t ?? null, note: (S.chatTasks || []).find(x => x.done === 'yes')?.task ? ' (' + (S.chatTasks || []).find(x => x.done === 'yes').task + ')' : '' },
+    { id: 'repair10', title: 'Fix 10 mistakes yourself before the review', how: 'In Speaking, fix one mistake yourself before you see the review. Do it right 10 times.', rec: null, at: fixed.length >= 10 ? fixed[9].t : null },
   ];
 }
 
@@ -113,10 +113,10 @@ function milestones(recs) {
    All content comes from recordings already saved; this only lays it out. */
 function evidenceSection(recs) {
   const box = h('div', { class: 'section ev' },
-    h('h2', { text: '进步证据' }),
-    h('p', { class: 'hint', text: '全部从你的录音里数出来，不打分。' }));
+    h('h2', { text: 'Your progress in numbers' }),
+    h('p', { class: 'hint', text: 'All counted from your recordings. No scores.' }));
 
-  const week = h('div', { class: 'card ev-card' }, h('h3', { text: '最近 7 天' }));
+  const week = h('div', { class: 'card ev-card' }, h('h3', { text: 'Last 7 days' }));
   for (const line of weekSummary(recs)) week.append(h('p', { text: line.text }));
   box.append(week);
 
@@ -134,28 +134,28 @@ function evidenceSection(recs) {
     const rec = m.rec;
     milestoneList.append(h('div', { class: 'ev-item' },
       h('div', { class: 'row ev-line' },
-        h('span', { class: 'tag good', text: '做到了' }),
+        h('span', { class: 'tag good', text: 'Done' }),
         h('b', { class: 'ev-title' }, m.title, m.note ? h('span', { class: 'ev-note', text: m.note }) : null),
         h('span', { class: 'ev-date', text: rec ? rec.date : day(m.at) })),
       rec ? h('details', {},
-        h('summary', { text: '听当时的录音' }),
+        h('summary', { text: 'Listen to the recording' }),
         h('audio', { controls: true, preload: 'none', src: recAudio(rec.id) }),
-        h('p', { class: 'small' }, wordify(rec.text || '', { mine: true, src: '里程碑' }))) : null));
+        h('p', { class: 'small' }, wordify(rec.text || '', { mine: true, src: 'Milestone' }))) : null));
   }
   for (const m of todo) {
     milestoneList.append(h('div', { class: 'ev-item ev-todo' },
       h('div', { class: 'row ev-line' },
-        h('span', { class: 'tag', text: '还没有' }),
+        h('span', { class: 'tag', text: 'Not yet' }),
         h('b', { class: 'ev-title', text: m.title })),
       h('p', { class: 'hint', text: m.how })));
   }
-  box.append(h('div', { class: 'ev-block' }, h('h3', { text: '做到的事' }), milestoneList));
+  box.append(h('div', { class: 'ev-block' }, h('h3', { text: 'What you have done' }), milestoneList));
 
   const uses = chunkUses(recs);
   const chunkBlock = h('div', { class: 'ev-block' },
-    h('h3', { text: '自由说话里用出的语块 · ' + uses.length + ' 个' }));
+    h('h3', { text: 'Phrases used in free speaking · ' + uses.length }));
   if (!uses.length) {
-    chunkBlock.append(h('p', { class: 'hint', text: '语块本里的语块，学了之后在开口说、对话或自言自语里自己说出来，就会记在这里。' }));
+    chunkBlock.append(h('p', { class: 'hint', text: 'When you say a phrase from Phrases on your own in Speaking, AI Chat or Talk to Yourself, it is counted here.' }));
   } else {
     const shown = uses.length > 8 ? uses.slice(-8) : uses;
     const chunks = h('div', { class: 'ev-chunks' });
@@ -166,10 +166,10 @@ function evidenceSection(recs) {
         h('span', { class: 'ev-meta', text: u.rec.date + ' · ' + (KIND_ZH[u.rec.kind] || u.rec.kind) })));
     }
     chunkBlock.append(chunks);
-    if (uses.length > shown.length) chunkBlock.append(h('p', { class: 'hint ev-more', text: '还有 ' + (uses.length - shown.length) + ' 个' }));
+    if (uses.length > shown.length) chunkBlock.append(h('p', { class: 'hint ev-more', text: (uses.length - shown.length) + ' more' }));
   }
   const nc = nounCounts(uses);
-  if (nc.daily.book || nc.work.book) chunkBlock.append(h('p', { class: 'hint', text: '名词说法 · ' + Object.entries(NOUN_LINE).map(([k, zh]) => zh + '：语块本 ' + nc[k].book + ' 条，用出 ' + nc[k].used + ' 个').join('；') }));
+  if (nc.daily.book || nc.work.book) chunkBlock.append(h('p', { class: 'hint', text: 'Noun phrases · ' + Object.entries(NOUN_LINE).map(([k, zh]) => zh + ': ' + nc[k].book + ' in Phrases, ' + nc[k].used + ' used').join('; ') }));
   box.append(chunkBlock);
 
   return box;

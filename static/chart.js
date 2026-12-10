@@ -29,7 +29,7 @@
       const empty = el('text', {
         class: 'chart-text', x: W / 2, y: h / 2 + 4, 'text-anchor': 'middle'
       });
-      empty.textContent = '还没有数据';
+      empty.textContent = 'No data yet';
       svg.appendChild(empty);
       return svg;
     }

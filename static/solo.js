@@ -8,63 +8,63 @@ picture  看图描述：自己选一张照片（只在本机显示，不上传�
 day      睡前复述今天：按时间顺序讲今天，试着用上最近学的语块；说完标出用上了哪几个。可以让 AI 点评内容。
 */
 const SOLO_MODES = {
-  nonstop: { zh: '60 秒不停说', secs: 60, intro: '看到题目马上开口，60 秒里不许停。卡住了就说 "let me think"、换个说法、随便说下去都行，只要别停。不看对错，只看停了几次。' },
-  picture: { zh: '看图描述', secs: 90, intro: '选一张照片（只在这台电脑上显示，不上传），或者直接描述你现在在的地方。先说整体，再说细节：有什么、在哪、在发生什么、给你什么感觉。' },
-  day: { zh: '睡前复述今天', secs: 60, intro: '用 1 分钟按时间顺序讲今天：做了什么、哪件事顺利、哪件事烦人。试着用上下面最近学的语块。' },
+  nonstop: { zh: '60 seconds non-stop', secs: 60, intro: 'Start talking as soon as you see the topic and do not stop for 60 seconds. If you get stuck, say "let me think", say it another way, or just keep going. Right or wrong does not matter. We only count how often you stop.' },
+  picture: { zh: 'Describe a picture', secs: 90, intro: 'Pick a photo (it stays on this computer) or describe the place you are in now. Start with the big picture, then the details: what is there, where, what is happening, how it feels.' },
+  day: { zh: 'Retell your day', secs: 60, intro: 'Spend 1 minute telling your day in order: what you did, what went well, what was annoying. Try to use the phrases below.' },
 };
-// Everyday prompts for 60 秒不停说: things you can talk about without preparing, nothing you need facts for.
+// Everyday prompts for 60 seconds non-stop: things you can talk about without preparing, nothing you need facts for.
 const SOLO_TOPICS = [
-  ['What did you have for breakfast, and why?', '早饭吃了什么、为什么'],
-  ['Describe the way from your home to your lab or office.', '从住处到实验室/办公室的路'],
-  ['Talk about a phone app you use every day.', '每天都用的一个 App'],
-  ['What would you do with a free day tomorrow?', '明天突然放假一天会做什么'],
-  ['Describe your favourite place to eat near your university.', '学校附近最喜欢吃的地方'],
-  ['Talk about a person who helped you recently.', '最近帮过你的一个人'],
-  ['What is something you want to buy, and why?', '想买的一样东西'],
-  ['Describe the weather today and how it changed your plans.', '今天的天气和对安排的影响'],
-  ['Talk about your hometown in winter.', '冬天的家乡'],
-  ['What is the most annoying part of your research right now?', '现在研究里最烦的部分'],
-  ['Describe a TV show or video you watched recently.', '最近看的一个节目或视频'],
-  ['Talk about how you usually spend your weekends.', '周末一般怎么过'],
-  ['What is a skill you want to learn, and how would you start?', '想学的一个技能，怎么开始'],
-  ['Describe your desk right now.', '你现在的桌面'],
-  ['Talk about a time you got lost.', '一次迷路的经历'],
-  ['What do you usually do when you can not sleep?', '睡不着的时候做什么'],
-  ['Describe a good teacher you had.', '遇到过的一位好老师'],
-  ['Talk about cooking: what can you make, what can you not?', '做饭：会做什么、不会做什么'],
-  ['What is the best way to relax after a long day?', '累了一天怎么放松'],
-  ['Describe a trip you would like to take.', '想去的一次旅行'],
-  ['Talk about your phone: what you like and what annoys you.', '你的手机：喜欢和烦的地方'],
-  ['What are the good and bad sides of living in a dorm?', '住宿舍的好处和坏处'],
-  ['Describe your morning routine.', '早上的固定流程'],
-  ['Talk about something you changed your mind about.', '改变过看法的一件事'],
-  ['What makes a good group meeting?', '什么样的组会算好'],
-  ['Describe a small thing that made you happy this week.', '这周让你开心的一件小事'],
-  ['Talk about how you use English in your daily life.', '平时在哪里用英语'],
-  ['What would you tell a new student in your lab?', '会对实验室新生说什么'],
-  ['Describe the last time you went shopping.', '上次购物'],
-  ['Talk about a sport or exercise you do, or wish you did.', '在做或想做的运动'],
+  ['What did you have for breakfast, and why?'],
+  ['Describe the way from your home to your lab or office.'],
+  ['Talk about a phone app you use every day.'],
+  ['What would you do with a free day tomorrow?'],
+  ['Describe your favourite place to eat near your university.'],
+  ['Talk about a person who helped you recently.'],
+  ['What is something you want to buy, and why?'],
+  ['Describe the weather today and how it changed your plans.'],
+  ['Talk about your hometown in winter.'],
+  ['What is the most annoying part of your research right now?'],
+  ['Describe a TV show or video you watched recently.'],
+  ['Talk about how you usually spend your weekends.'],
+  ['What is a skill you want to learn, and how would you start?'],
+  ['Describe your desk right now.'],
+  ['Talk about a time you got lost.'],
+  ['What do you usually do when you can not sleep?'],
+  ['Describe a good teacher you had.'],
+  ['Talk about cooking: what can you make, what can you not?'],
+  ['What is the best way to relax after a long day?'],
+  ['Describe a trip you would like to take.'],
+  ['Talk about your phone: what you like and what annoys you.'],
+  ['What are the good and bad sides of living in a dorm?'],
+  ['Describe your morning routine.'],
+  ['Talk about something you changed your mind about.'],
+  ['What makes a good group meeting?'],
+  ['Describe a small thing that made you happy this week.'],
+  ['Talk about how you use English in your daily life.'],
+  ['What would you tell a new student in your lab?'],
+  ['Describe the last time you went shopping.'],
+  ['Talk about a sport or exercise you do, or wish you did.'],
 ];
 const SOLO_SCENES = [
-  ['Describe the room you are in right now: what you see, where things are, and what it feels like.', '描述你现在在的房间'],
-  ['Describe your lab or the place you usually work: the space, the equipment, the people.', '描述你的实验室或常待的工作地方'],
-  ['Look out of the nearest window and describe what you see.', '看向最近的窗外，描述看到的'],
+  ['Describe the room you are in right now: what you see, where things are, and what it feels like.'],
+  ['Describe your lab or the place you usually work: the space, the equipment, the people.'],
+  ['Look out of the nearest window and describe what you see.'],
 ];
 const soloPick = (list, not) => { const pool = list.filter(x => x[0] !== not); return pool[Math.floor(Math.random() * pool.length)] || list[0]; };
 
-/* Chunks to try in 睡前复述今天 and in every AI chat scene: today's lesson chunk, then the newest chunk-sized cards from the last 3 days. */
+/* Chunks to try in Retell your day and in every AI chat scene: today's lesson chunk, then the newest chunk-sized cards from the last 3 days. */
 function recentChunks(max = 5) {
   const out = [], seen = new Set(), add = (en, zh) => { const k = en.trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push({ en: en.trim(), zh: zh || '' }); } };
   const L = typeof LESSONS !== 'undefined' ? LESSONS[S.prefs.cur - 1] : null;
-  if (L?.x) add(L.x, '今日语块');
+  if (L?.x) add(L.x, 'Phrase of the day');
   Object.values(S.srs).filter(v => isSentenceCard(v) && Date.now() - (v.t || 0) < 3 * 864e5)
-    .sort((a, b) => b.t - a.t).forEach(v => add(v.en, v.zh));
+    .sort((a, b) => b.t - a.t).forEach(v => add(v.en, v.cue || ''));
   return out.slice(0, max);
 }
 /* Which of the suggested chunks the transcript used (same matcher as chunk review). */
 const soloUsed = (chunks, text) => chunks.filter(c => chunkUsed(c.en, text)).map(c => c.en);
 
-/* AI feedback for 看图描述 / 睡前复述今天, in the shape renderReview draws. Errors go into the error log. */
+/* AI feedback for Describe a picture / Retell your day, in the shape renderReview draws. Errors go into the error log. */
 async function soloReview(mode, topic, text, chunks = [], stuck = []) {
   const task = mode === 'day' ? 'The learner retold their own day in English for one minute, in order.'
     : 'The learner described a picture or the place they are in for about a minute. Task: "' + topic + '"';
@@ -73,21 +73,21 @@ async function soloReview(mode, topic, text, chunks = [], stuck = []) {
     + '\nSpeech-to-text transcript (ignore punctuation and obvious mis-hearings):\n---\n' + text.slice(0, 6000) + '\n---\n'
     + 'This is free speaking practice, not an exam: no band score. Focus on what would make them easier to understand and more natural, '
     + (mode === 'day' ? 'especially past tenses, time order words and linking.' : 'especially words for positions, objects and actions they were missing.')
-    + '\nJSON: {"comment_zh": "中文两句：做得好的一点 + 最该改的一点", "corrected": "their speech with grammar and word choice fixed, same meaning", '
-    + '"natural": "a more fluent, natural version, about the same length", "fixes": [{"original": "...", "better": "...", "why_zh": "中文一句"}], '
-    + '"chunks": [{"en": "a useful multi-word chunk for what they were trying to say", "zh": "..."}]}. At most 5 fixes. Exactly 4 chunks.' + gapPromptPart(stuck) + errPromptPart());
-  const src = (SOLO_MODES[mode]?.zh || '自言自语') + (mode === 'day' ? '' : ' · ' + topic.slice(0, 40));
-  if (j) { j.errKeys = errIngest(j.errors, src); j.cards = gapIngest(j.gaps, '卡壳', src); }
+    + '\nJSON: {"comment": "two simple English sentences: one thing done well, one thing most worth fixing", "corrected": "their speech with grammar and word choice fixed, same meaning", '
+    + '"natural": "a more fluent, natural version, about the same length", "fixes": [{"original": "...", "better": "...", "why": "one short simple English sentence"}], '
+    + '"chunks": [{"en": "a useful multi-word chunk for what they were trying to say", "meaning": "a short simple English explanation"}]}. At most 5 fixes. Exactly 4 chunks.' + gapPromptPart(stuck) + errPromptPart());
+  const src = (SOLO_MODES[mode]?.zh || 'Talk to Yourself') + (mode === 'day' ? '' : ' · ' + topic.slice(0, 40));
+  if (j) { j.errKeys = errIngest(j.errors, src); j.cards = gapIngest(j.gaps, 'Stuck', src); }
   return j;
 }
-/* 60 秒不停说 has no content review (it only trains not stopping), but where they got stuck can still become cards. */
+/* 60 seconds non-stop has no content review (it only trains not stopping), but where they got stuck can still become cards. */
 async function soloGapCards(text, stuck) {
   const j = await aiText(LEARNER + '\n\nThe learner talked for a minute without preparing. Speech-to-text transcript (ignore punctuation and obvious mis-hearings):\n---\n'
     + text.slice(0, 4000) + '\n---\n' + gapPromptPart(stuck) + 'JSON: {"gaps": [...]}', { think: false });
-  return gapIngest(j?.gaps, '卡壳', SOLO_MODES.nonstop.zh);
+  return gapIngest(j?.gaps, 'Stuck', SOLO_MODES.nonstop.zh);
 }
 
-/* Past attempts of one mode from the recordings archive (oldest first), and first vs latest for 60 秒不停说. */
+/* Past attempts of one mode from the recordings archive (oldest first), and first vs latest for 60 seconds non-stop. */
 const soloRecs = mode => RECS.list.filter(r => r.kind === 'solo' && r.meta?.mode === mode).sort((a, b) => a.t - b.t);
 function soloTrend(mode) {
   const rs = soloRecs(mode).filter(r => r.metrics?.flow_s != null);

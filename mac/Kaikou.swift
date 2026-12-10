@@ -1,7 +1,7 @@
-// 回声 · Mac 外壳 App
-// 启动时在后台运行项目里的 `.venv/bin/python app.py`（如果它还没在跑），用 WKWebView 显示界面，退出时关掉自己启动的服务。
-// 运行中每 4 秒看一次服务还在不在；连续两次没响应就在后台重新启动，页面不动（2 分钟内停了 3 次才报错）。
-// 项目目录在构建时写进 Info.plist 的 KaikouProjectDir。构建：mac/build.sh
+// Echo · Mac shell app
+// Starts `.venv/bin/python app.py` from the project in the background (unless it is already running), shows the UI in a WKWebView, and stops the server it started on quit.
+// Checks the server every 4 s; after two missed checks it restarts it in the background without reloading the page (3 stops in 2 minutes shows an error).
+// The project folder is written into Info.plist (KaikouProjectDir) at build time. Build: mac/build.sh
 import Cocoa
 import WebKit
 
@@ -55,7 +55,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
 
     window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1240, height: 840),
                       styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
-    window.title = "回声 · Echo"
+    window.title = "Echo"
     window.titlebarAppearsTransparent = true
     window.titleVisibility = .hidden  // the rail already shows the name
     window.backgroundColor = NSColor(name: nil) { ap in  // same as --bg in style.css
@@ -70,7 +70,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
     window.makeKeyAndOrderFront(nil)
     NSApp.activate(ignoringOtherApps: true)
 
-    showMessage("正在启动…", detail: "第一次打开要加载本机 Whisper，可能要十几秒。")
+    showMessage("Starting…", detail: "The first start loads Whisper on this Mac and can take 10–20 seconds.")
     startServerIfNeeded()
     startWatchdog()
   }
@@ -131,7 +131,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   }
 
   /// The server can stop while the window is open (it was started elsewhere and closed, or it crashed).
-  /// Pages then fail with "后台服务刚才断了"; this brings it back without reloading the page.
+  /// Pages then fail with a "the local server just stopped" error; this brings it back without reloading the page.
   func startWatchdog() {
     Timer.scheduledTimer(withTimeInterval: 4, repeats: true) { [weak self] _ in self?.checkServer() }
   }
@@ -150,7 +150,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         self.restarts = self.restarts.filter { $0.timeIntervalSinceNow > -120 } + [Date()]
         if self.restarts.count > 3 {
           self.gaveUp = true
-          self.showMessage("后台服务反复停止", detail: "2 分钟内停了 3 次。详细信息在项目文件夹的 server.log 里。按 ⌘R 重试。", error: true)
+          self.showMessage("The local server keeps stopping", detail: "It stopped 3 times in 2 minutes. Details are in server.log in the project folder. Press ⌘R to try again.", error: true)
           return
         }
         self.appLog("server not answering, restarting it")
@@ -163,7 +163,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   func launchServer(quiet: Bool = false) {
     let py = projectDir.appendingPathComponent(".venv/bin/python")
     guard FileManager.default.isExecutableFile(atPath: py.path) else {
-      showMessage("找不到项目", detail: "没有找到 \(py.path)。项目文件夹换了位置的话，重新运行 mac/build.sh 打包。", error: true)
+      showMessage("Project not found", detail: "Could not find \(py.path). If the project folder moved, run mac/build.sh again.", error: true)
       return
     }
     let logURL = projectDir.appendingPathComponent("server.log")
@@ -185,12 +185,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
         // while the app page is open the watchdog restarts it; a server that dies while starting is reported
         if self.launching {
           self.launching = false
-          self.showMessage("后台服务停了", detail: "退出代码 \(proc.terminationStatus)。详细信息在项目文件夹的 server.log 里。按 ⌘R 重试。", error: true)
+          self.showMessage("The local server stopped", detail: "Exit code \(proc.terminationStatus). Details are in server.log in the project folder. Press ⌘R to try again.", error: true)
         }
       }
     }
     do { try p.run() } catch {
-      showMessage("启动失败", detail: error.localizedDescription, error: true)
+      showMessage("Could not start", detail: error.localizedDescription, error: true)
       return
     }
     server = p
@@ -207,7 +207,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
           if !quiet || self.web.url?.host != "127.0.0.1" { self.loadApp() }
         } else if Date() > deadline {
           self.launching = false
-          self.showMessage("启动超时", detail: "90 秒内服务没有响应。详细信息在 server.log 里。按 ⌘R 重试。", error: true)
+          self.showMessage("Start timed out", detail: "The local server did not answer within 90 seconds. Details are in server.log. Press ⌘R to try again.", error: true)
         } else { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.waitForServer(until: deadline, quiet: quiet) } }
       }
     }
@@ -264,8 +264,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
                completionHandler: @escaping (Bool) -> Void) {
     let a = NSAlert()
     a.messageText = message
-    a.addButton(withTitle: "好")
-    a.addButton(withTitle: "取消")
+    a.addButton(withTitle: "OK")
+    a.addButton(withTitle: "Cancel")
     a.beginSheetModal(for: window) { r in completionHandler(r == .alertFirstButtonReturn) }
   }
 
@@ -303,38 +303,38 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
       i.target = target
       return i
     }
-    _ = menu("回声", [
-      item("关于回声", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
+    _ = menu("Echo", [
+      item("About Echo", #selector(NSApplication.orderFrontStandardAboutPanel(_:))),
       .separator(),
-      item("隐藏回声", #selector(NSApplication.hide(_:)), "h"),
-      item("隐藏其他", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
+      item("Hide Echo", #selector(NSApplication.hide(_:)), "h"),
+      item("Hide Others", #selector(NSApplication.hideOtherApplications(_:)), "h", [.command, .option]),
       .separator(),
-      item("退出回声", #selector(NSApplication.terminate(_:)), "q"),
+      item("Quit Echo", #selector(NSApplication.terminate(_:)), "q"),
     ])
     // without an Edit menu, ⌘C / ⌘V / ⌘A do nothing inside the web view
-    _ = menu("编辑", [
-      item("撤销", Selector(("undo:")), "z"),
-      item("重做", Selector(("redo:")), "z", [.command, .shift]),
+    _ = menu("Edit", [
+      item("Undo", Selector(("undo:")), "z"),
+      item("Redo", Selector(("redo:")), "z", [.command, .shift]),
       .separator(),
-      item("剪切", #selector(NSText.cut(_:)), "x"),
-      item("拷贝", #selector(NSText.copy(_:)), "c"),
-      item("粘贴", #selector(NSText.paste(_:)), "v"),
-      item("全选", #selector(NSText.selectAll(_:)), "a"),
+      item("Cut", #selector(NSText.cut(_:)), "x"),
+      item("Copy", #selector(NSText.copy(_:)), "c"),
+      item("Paste", #selector(NSText.paste(_:)), "v"),
+      item("Select All", #selector(NSText.selectAll(_:)), "a"),
     ])
-    _ = menu("显示", [
-      item("重新载入", #selector(reloadApp(_:)), "r", target: self),
+    _ = menu("View", [
+      item("Reload", #selector(reloadApp(_:)), "r", target: self),
       .separator(),
-      item("放大", #selector(zoomIn(_:)), "=", target: self),
-      item("缩小", #selector(zoomOut(_:)), "-", target: self),
-      item("实际大小", #selector(zoomReset(_:)), "0", target: self),
+      item("Zoom In", #selector(zoomIn(_:)), "=", target: self),
+      item("Zoom Out", #selector(zoomOut(_:)), "-", target: self),
+      item("Actual Size", #selector(zoomReset(_:)), "0", target: self),
       .separator(),
-      item("在访达中显示数据文件夹", #selector(revealProject(_:)), "", target: self),
+      item("Show Data Folder in Finder", #selector(revealProject(_:)), "", target: self),
       .separator(),
-      item("进入全屏幕", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
+      item("Enter Full Screen", #selector(NSWindow.toggleFullScreen(_:)), "f", [.command, .control]),
     ])
-    let win = menu("窗口", [
-      item("最小化", #selector(NSWindow.performMiniaturize(_:)), "m"),
-      item("缩放", #selector(NSWindow.performZoom(_:))),
+    let win = menu("Window", [
+      item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
+      item("Zoom", #selector(NSWindow.performZoom(_:))),
     ])
     NSApp.mainMenu = bar
     NSApp.windowsMenu = win

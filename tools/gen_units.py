@@ -81,25 +81,25 @@ def uses_frame(text: str, frame: str) -> bool:
 SPEC = """A unit is one 25-minute lesson. Return ONE JSON object with exactly these fields:
 {
   "id": "<given>", "stage": 1, "level": <given>, "tags": [<given>],
-  "title": "2–5 个汉字的课名，像「问有没有」「说我需要」",
-  "can": "能……。（照大纲那一句，可以稍微润色）",
+  "title": "a 1–4 word English lesson name, like \"Asking for things\" or \"Saying what I need\"",
+  "can": "Can ... (the syllabus can-do line in simple English, lightly polished)",
   "sound": {
     "title": "<given sound focus>",
-    "note_zh": "2–3 行中文讲怎么发，**加粗**要点，用 \\n 换行",
+    "note": "2–3 short lines in simple English on how to say it, **bold** the key point, \\n between lines",
     "link": {"label": "", "url": ""},
     "items": [ {"text": "word or phrase or sentence", "mark": "stress in CAPS, linking ‿, pause ' / '"} ]   // 3–5 items, from words to a sentence; the LAST item must be one of this unit's pattern sentences, word for word
   },
   "pattern": {
     "frame": "the target pattern with ... for the open slot, e.g. \\"Where's the ...?\\" — ONE frame only, no ' / ' alternatives",
-    "note_zh": "2–3 行中文：什么时候用、怎么接、一个常见错误。**加粗**要点，用 \\n 换行",
-    "sentences": [ {"cue_zh": "自然的中文，不是逐词翻译", "cue_en": "1–3 English key words", "en": "the sentence"} ],   // 6 sentences
+    "note": "2–3 short lines in simple English: when to use it, what follows it, one common mistake. **bold** the key point, \\n between lines",
+    "sentences": [ {"cue": "a short English situation that makes the learner want to say the sentence, e.g. \"At a café. Ask for a coffee.\" — it must not contain the answer", "cue_en": "1–3 English key words", "en": "the sentence"} ],   // 6 sentences
     "swaps": [ same shape ]   // 3 sentences: the same frame with different content
   },
   "task": {
-    "scene_zh": "中文，第二人称，1–2 句：在哪、要办成什么",
+    "scene": "simple English, second person, 1–2 sentences: where you are and what you need to get done",
     "role": "English instructions for the AI partner: who they are, what they ask, and that they should give natural chances to use the target pattern and the review patterns listed below",
     "opener": "the partner's first line, English, short",
-    "goal_zh": "用 <frame> ……（一个能判定的目标）"
+    "goal": "Use <frame> to ... (a goal that can be checked)"
   }
 }"""
 
@@ -109,7 +109,7 @@ RULES = """Rules:
 3. Review: sentences 5 and 6 must each COMBINE today's pattern with one REVIEW pattern in a short two-part line (e.g. "I'm here for the interview. Where's the elevator?"). Together they must cover every pattern listed under MUST REVIEW. Mention the other review patterns in task.role so the partner creates chances for them.
 4. The 6 sentences go from easy to harder. Sentences 1–4 use today's pattern alone. Vary the content; do not repeat an object.
 5. The sound items practise the given sound focus; the last item is one of this unit's pattern sentences, copied exactly.
-6. cue_zh must be what a Chinese speaker would naturally say, and must not give away the English structure.
+6. Everything is in simple English; no Chinese anywhere. A cue describes the situation and what the learner wants; it must not give away the English sentence or its structure.
 7. Do not copy sentences from commercial textbooks. Do not put URLs anywhere (link stays empty).
 8. No grades or percentages anywhere."""
 
@@ -119,8 +119,8 @@ def build_prompt(row: dict, rows: dict, uid: str, met: list, words_csv: str, ref
     must = [r for r in row["recur"] if n - 3 <= r < n and rows.get(r, {}).get("kind") == "unit"]
     other = [r for r in row["recur"] if r not in must and rows.get(r, {}).get("kind") == "unit"]
     lines = [
-        "You write one lesson unit for an English speaking course for adult Chinese learners (A1–A2).",
-        "The learner reads Chinese cues and must SAY the English without looking. Placement showed three weak spots: missing or misused 'be' (\"I'm come\", \"Where the nearest...\"), everyday words they cannot retrieve, and fixed chunks they rebuild word by word.",
+        "You write one lesson unit for an English-only speaking course for adult learners (A1–A2).",
+        "The learner reads a short English situation cue and must SAY the English sentence without looking. Placement showed three weak spots: missing or misused 'be' (\"I'm come\", \"Where the nearest...\"), everyday words they cannot retrieve, and fixed chunks they rebuild word by word.",
         "", SPEC, "", RULES, "",
         f"THIS UNIT: id {uid}, lesson {n}, level {row['level']}, tags {row['tags']}",
         f"Can-do: {row['can']}",
@@ -133,7 +133,7 @@ def build_prompt(row: dict, rows: dict, uid: str, met: list, words_csv: str, ref
         f"ALREADY-MET words (allowed): {', '.join(met) or 'none'}",
     ]
     if sound_ref:
-        lines += ["", "An earlier unit already wrote this sound focus. Reuse its title, note_zh and link exactly; write new items:", json.dumps({k: sound_ref[k] for k in ("title", "note_zh", "link")}, ensure_ascii=False)]
+        lines += ["", "An earlier unit already wrote this sound focus. Reuse its title, note and link exactly; write new items:", json.dumps({k: sound_ref[k] for k in ("title", "note", "link")}, ensure_ascii=False)]
     lines += ["", "STYLE EXAMPLE (an existing unit; match its tone and length, not its content):", json.dumps(ref_unit, ensure_ascii=False),
               "", "WORD LIST (NGSL-Spoken, each line = a word and its forms):", words_csv]
     return "\n".join(lines)
@@ -142,24 +142,24 @@ def build_prompt(row: dict, rows: dict, uid: str, met: list, words_csv: str, ref
 MIX_SPEC = """This is a MIX lesson: no new pattern. The learner uses the block's patterns together. Return ONE JSON object:
 {
   "id": "<given>", "kind": "mix", "stage": 1, "level": <given>, "tags": [],
-  "title": "2–6 个汉字，如「一趟出门」",
-  "can": "能……。（照大纲那一句）",
-  "sound": { "title": "<given>", "note_zh": "...", "link": {"label": "", "url": ""}, "items": [3–5 items; the last one is one of this lesson's sentences, copied exactly] },
+  "title": "a 1–4 word English lesson name, like \"A trip out\"",
+  "can": "Can ... (the syllabus can-do line in simple English)",
+  "sound": { "title": "<given>", "note": "...", "link": {"label": "", "url": ""}, "items": [3–5 items; the last one is one of this lesson's sentences, copied exactly] },
   "pattern": {
-    "frame": "本块句型混着用",
+    "frame": "...",
     "frames": [<given list, copied exactly>],
-    "note_zh": "2–3 行中文：这节把哪几个说法串起来用，提醒一个容易混的地方",
-    "sentences": [ {"cue_zh": "...", "cue_en": "...", "en": "..."} ],   // 6 sentences, each a short two-part line joining TWO different block patterns, following the trip in the task; together they use at least 6 different block patterns
+    "note": "2–3 short lines in simple English: which patterns this lesson joins up, and one thing that is easy to mix up",
+    "sentences": [ {"cue": "...", "cue_en": "...", "en": "..."} ],   // 6 sentences, each a short two-part line joining TWO different block patterns, following the trip in the task; together they use at least 6 different block patterns
     "swaps": []
   },
-  "task": { "scene_zh": "...", "role": "English: who the partner(s) are; the scene moves through several stops so the learner needs several different block patterns; give natural chances for them", "opener": "...", "goal_zh": "用上本块至少 3 个不同的句型，办完……" }
+  "task": { "scene": "...", "role": "English: who the partner(s) are; the scene moves through several stops so the learner needs several different block patterns; give natural chances for them", "opener": "...", "goal": "Use at least 3 different patterns from this block to get ... done" }
 }"""
 
 
 def build_mix_prompt(row: dict, uid: str, frames: list, met: list, words_csv: str, ref_unit: dict, sound_ref: dict | None) -> str:
     lines = [
-        "You write one MIX lesson for an English speaking course for adult Chinese learners (A1–A2).",
-        "", MIX_SPEC, "", RULES.split("\n3.")[0] + "\n5. The sound items practise the given sound focus.\n6. cue_zh must be natural Chinese and must not give away the English structure.\n7. No URLs, no grades.", "",
+        "You write one MIX lesson for an English-only speaking course for adult learners (A1–A2).",
+        "", MIX_SPEC, "", RULES.split("\n3.")[0] + "\n5. The sound items practise the given sound focus.\n6. Everything is in simple English; a cue describes the situation and must not give away the English sentence.\n7. No URLs, no grades.", "",
         f"THIS LESSON: id {uid}, lesson {row['n']}, level {row['level']}",
         f"Can-do: {row['can']}",
         f"Sound focus: {row['sound']}",
@@ -169,7 +169,7 @@ def build_mix_prompt(row: dict, uid: str, frames: list, met: list, words_csv: st
         f"ALREADY-MET words (allowed): {', '.join(met) or 'none'}",
     ]
     if sound_ref:
-        lines += ["", "Reuse this sound block's title, note_zh and link exactly; write new items:", json.dumps({k: sound_ref[k] for k in ("title", "note_zh", "link")}, ensure_ascii=False)]
+        lines += ["", "Reuse this sound block's title, note and link exactly; write new items:", json.dumps({k: sound_ref[k] for k in ("title", "note", "link")}, ensure_ascii=False)]
     lines += ["", "STYLE EXAMPLE (an ordinary unit):", json.dumps(ref_unit, ensure_ascii=False), "", "WORD LIST:", words_csv]
     return "\n".join(lines)
 
@@ -235,19 +235,19 @@ def check_unit(u: dict, row: dict, rows: dict, met: set, words: set) -> list:
     for k in ("title", "can"):
         if not u.get(k):
             problems.append(f"{k} is empty")
-    for k in ("scene_zh", "role", "opener", "goal_zh"):
+    for k in ("scene", "role", "opener", "goal"):
         if not t.get(k):
             problems.append(f"task.{k} is empty")
     if (s.get("link") or {}).get("url") and not row.get("_link_ok"):
         problems.append("sound.link.url must stay empty")
     lines = sents + swaps
     for x in lines:
-        if not all(x.get(k) for k in ("cue_zh", "cue_en", "en")):
-            problems.append(f"a sentence is missing cue_zh, cue_en or en: {x}")
+        if not all(x.get(k) for k in ("cue", "cue_en", "en")):
+            problems.append(f"a sentence is missing cue, cue_en or en: {x}")
         if len(x.get("en", "").split()) > 12:
             problems.append(f"too long (max 12 words): {x.get('en')}")
-        if re.search(r"[A-Za-z]", x.get("cue_zh", "")) and not re.search(r"[一-鿿]", x.get("cue_zh", "")):
-            problems.append(f"cue_zh is not Chinese: {x.get('cue_zh')}")
+        if x.get("en") and x["en"].lower().rstrip(".?!") in x.get("cue", "").lower():
+            problems.append(f"the cue gives away the sentence: {x.get('cue')}")
     ens = [x.get("en", "") for x in lines]
     if items and items[-1].get("text") not in ens:
         problems.append("the last sound item must be one of the pattern sentences, copied exactly")

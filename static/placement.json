@@ -4,30 +4,30 @@
     {
       "id": 1,
       "name": "A1",
-      "can": "能说出最基本的需要和事实，也能问价格和地点。",
+      "can": "Can say basic needs and facts, and ask about prices and places.",
       "items": [
         {
-          "cue_zh": "我看好了，可以点菜了。",
+          "cue": "The waiter comes. You looked at the menu and know what you want.",
           "en": "I'm ready to order."
         },
         {
-          "cue_zh": "我住公司附近。",
+          "cue": "Someone asks where your home is. It is a short walk from work.",
           "en": "I live near the office."
         },
         {
-          "cue_zh": "这个本子多少钱？",
+          "cue": "You hold a notebook in a shop. No price tag. Ask the clerk.",
           "en": "How much is this notebook?"
         },
         {
-          "cue_zh": "最近的药店在哪？",
+          "cue": "You have a headache. Ask a stranger for the closest place to buy medicine.",
           "en": "Where's the nearest pharmacy?"
         },
         {
-          "cue_zh": "我是来面试的。",
+          "cue": "You arrive at a company. The receptionist asks why you came.",
           "en": "I'm here for the interview."
         },
         {
-          "cue_zh": "这件有中号吗？",
+          "cue": "You hold a shirt in a shop. You wear size M. Ask the clerk.",
           "en": "Do you have this in medium?"
         }
       ]
@@ -35,30 +35,30 @@
     {
       "id": 2,
       "name": "A2",
-      "can": "能讲过去的经历和接下来的打算，也能比较事物、说明做事的频率。",
+      "can": "Can talk about past experiences and plans, compare things, and say how often you do things.",
       "items": [
         {
-          "cue_zh": "我昨天忘了交房租。",
+          "cue": "Your landlord is angry. Yesterday was rent day, but it slipped your mind.",
           "en": "I forgot to pay the rent yesterday."
         },
         {
-          "cue_zh": "我打算周五请个假。",
+          "cue": "Your colleague asks about Friday. Say you plan to request a day off.",
           "en": "I'm going to ask for Friday off."
         },
         {
-          "cue_zh": "中午前能把文件发我吗？",
+          "cue": "Your colleague has a document you need. You need it before lunch. Ask.",
           "en": "Can you send me the file by noon?"
         },
         {
-          "cue_zh": "这家咖啡馆比楼下那家安静。",
+          "cue": "Compare two cafés. One is downstairs and loud. This one has less noise.",
           "en": "This café is quieter than the one downstairs."
         },
         {
-          "cue_zh": "我一般早饭前在家锻炼。",
+          "cue": "A friend asks when and where you exercise. Say your normal habit: home, morning.",
           "en": "I usually work out at home before breakfast."
         },
         {
-          "cue_zh": "我可以去机场接你。",
+          "cue": "A friend arrives by plane next week. You have a car. Offer help.",
           "en": "I can pick you up at the airport."
         }
       ]
@@ -66,30 +66,30 @@
     {
       "id": 3,
       "name": "A2+",
-      "can": "能说最近做完的事、必须做的事和原因，也能约时间。",
+      "can": "Can say what you have just done, what you must do and why, and arrange a time.",
       "items": [
         {
-          "cue_zh": "报告我已经发给全组了。",
+          "cue": "Your boss asks about the report. It is finished and sent to everyone.",
           "en": "I've already sent the report to the whole team."
         },
         {
-          "cue_zh": "下班前我得把这个弄完。",
+          "cue": "Your friend invites you out. Say no: your boss requires this work first.",
           "en": "I have to finish this before I leave."
         },
         {
-          "cue_zh": "地铁坏了，所以我迟到了。",
+          "cue": "Your boss asks why you were late. Explain: the subway had a problem.",
           "en": "I was late because the subway broke down."
         },
         {
-          "cue_zh": "我明天十点见客户。",
+          "cue": "A friend asks about tomorrow. A client meeting is arranged for ten.",
           "en": "I'm meeting the client at ten tomorrow morning."
         },
         {
-          "cue_zh": "那家新开的面馆你吃过吗？",
+          "cue": "Ask your friend about their experience with the new noodle shop in town.",
           "en": "Have you ever tried that new noodle place?"
         },
         {
-          "cue_zh": "会开太久了，我午饭都没吃。",
+          "cue": "A friend asks why you are hungry. Your meeting was long; no lunch.",
           "en": "The meeting ran long, so I skipped lunch."
         }
       ]
@@ -97,30 +97,30 @@
     {
       "id": 4,
       "name": "B1",
-      "can": "能说一件事的条件和结果、描述人和事、转述别人的话，并在遇到问题时开口求助。",
+      "can": "Can say what happens if something else does, describe people and things, tell what someone said, and ask for help with a problem.",
       "items": [
         {
-          "cue_zh": "客户同意的话，我们下周就启动项目。",
+          "cue": "Your boss asks when the project begins. It depends on the client's answer.",
           "en": "If the client agrees, we'll start the project next week."
         },
         {
-          "cue_zh": "坐我旁边的同事请假了。",
+          "cue": "Someone asks who is away today. You mean the person at the next desk.",
           "en": "The colleague who sits next to me is on leave."
         },
         {
-          "cue_zh": "经理说截止时间是下周三早上。",
+          "cue": "A colleague asks when the deadline is. Repeat what your manager told you.",
           "en": "My manager said the deadline is next Wednesday morning."
         },
         {
-          "cue_zh": "登录页面一直进不去，你能帮我看看吗？",
+          "cue": "You can't get into the website. Explain this to IT and ask for help.",
           "en": "I'm having trouble with the login page—could you help?"
         },
         {
-          "cue_zh": "今晚有空的话，一起在附近喝一杯？",
+          "cue": "Invite a friend for a nearby drink, if their evening is empty.",
           "en": "If you're free tonight, let's grab a drink nearby."
         },
         {
-          "cue_zh": "管报销的同事今天不在。",
+          "cue": "Your friend needs help with expenses. Say the person in charge is away.",
           "en": "The person who handles our expense reports is out today."
         }
       ]
@@ -128,30 +128,30 @@
     {
       "id": 5,
       "name": "B1+",
-      "can": "能谈假设和让步，也能用被动说明事情，并复盘本该做的事。",
+      "can": "Can talk about imaginary situations and \"even though\" ideas, explain things in the passive, and look back on what you should have done.",
       "items": [
         {
-          "cue_zh": "换了我就先把这事跟人事提。",
+          "cue": "Your friend has a work problem. Imagine you are them. Advise: HR first.",
           "en": "If I were you, I'd bring this up with HR first."
         },
         {
-          "cue_zh": "包裹今早又送错地址了。",
+          "cue": "Your parcel arrived at someone else's house this morning, again. Complain.",
           "en": "My package was delivered to the wrong address again this morning."
         },
         {
-          "cue_zh": "出发去海边前我真该看眼天气。",
+          "cue": "It rained at the beach. Looking back, you regret not checking the forecast.",
           "en": "I should've checked the weather before we left for the beach."
         },
         {
-          "cue_zh": "虽然工资低点，我更喜欢这份工作。",
+          "cue": "A friend asks about your new job. Salary is worse, but you are happier.",
           "en": "Even though the pay is lower, I like this job more."
         },
         {
-          "cue_zh": "不用上班的话，我就去听音乐会了。",
+          "cue": "A concert invitation arrives. You must work tonight. Imagine you were free.",
           "en": "If I didn't have to work, I'd go to the concert."
         },
         {
-          "cue_zh": "新系统月底装好。",
+          "cue": "A colleague asks about the new system. Say what is planned for month end.",
           "en": "The new system will be installed at the end of the month."
         }
       ]
@@ -159,30 +159,30 @@
     {
       "id": 6,
       "name": "B2",
-      "can": "能谈过去没发生的事、委婉表达不同意见、讲抽象看法，并对过去的事作推测。",
+      "can": "Can talk about things that did not happen, disagree politely, give abstract opinions, and guess about the past.",
       "items": [
         {
-          "cue_zh": "早知道你在城里，我就请你来家里吃饭了。",
+          "cue": "A friend visited your city without telling you. You missed hosting dinner.",
           "en": "If I'd known you were in town, I would've invited you over for dinner."
         },
         {
-          "cue_zh": "早点报名的话，会议费本来能便宜不少。",
+          "cue": "You signed up late and paid a high conference fee. Say what you lost.",
           "en": "If we'd registered earlier, we could've gotten a much better rate for the conference."
         },
         {
-          "cue_zh": "我明白你的意思，不过我觉得这个办法在这儿行不通。",
+          "cue": "A colleague suggests a method. You understand it, but disagree politely.",
           "en": "I see your point, but I don't think that approach would work here."
         },
         {
-          "cue_zh": "我觉得居家办公比大家想的更考验自律。",
+          "cue": "Give your opinion about working from home. People think it is easy.",
           "en": "I think working from home actually takes more discipline than most people realize."
         },
         {
-          "cue_zh": "她可能没看到邮件，组里谁都没收到回复。",
+          "cue": "Nobody on the team got a reply from Anna. Guess the reason, unsure.",
           "en": "She might have missed the email—she still hasn't replied to anyone on the team."
         },
         {
-          "cue_zh": "钥匙肯定是回家路上从包里掉出去了。",
+          "cue": "You can't find your keys. You're certain they dropped from your bag somewhere.",
           "en": "The keys must have fallen out of my bag on the way home."
         }
       ]

@@ -30,16 +30,16 @@ function chunkUsed(chunk, heard) {
   return want.length > 0;
 }
 async function chunkJudge(v, heard) {
-  const j = await aiText(LEARNER + '\n\nThe learner was shown "' + (v.nf?.cue || v.zh || v.en) + '" and asked to say '
+  const j = await aiText(LEARNER + '\n\nThe learner was shown "' + (v.nf?.cue || v.cue || v.en) + '" and asked to say '
     + (v.nf ? 'that idea in English (they may change the details to fit their own life), using the noun chunk "' : 'a NEW sentence of their own that uses the chunk "') + v.en + '".'
     + '\nSpeech-to-text of what they said (ignore punctuation, capitalisation and obvious mishearings):\n"' + heard + '"\n'
     + 'Judge whether the chunk is used correctly and naturally and the sentence is acceptable spoken English. Small slips elsewhere do not fail it.\n'
-    + 'JSON: {"ok": true or false, "note_zh": "中文一句：用得对不对、哪里要改", "better": "their sentence made natural, keeping their idea and the chunk"}', { think: false });
-  return { ok: !!j?.ok, note: String(j?.note_zh || ''), better: String(j?.better || '') };
+    + 'JSON: {"ok": true or false, "note": "one short simple English sentence: is it right, and what to change", "better": "their sentence made natural, keeping their idea and the chunk"}', { think: false });
+  return { ok: !!j?.ok, note: String(j?.note || ''), better: String(j?.better || '') };
 }
 function chunkGrade(used, verdict, onset, peeked) {
-  if (!used) return { g: 0, why: '没用上这个语块' };
-  if (!verdict.ok) return { g: 1, why: '用上了，但句子要改' };
-  if (peeked) return { g: 1, why: '看了语块才想起来' };
-  return onset != null && onset <= 3 ? { g: 3, why: '用对了，' + onset.toFixed(1) + ' 秒开口' } : { g: 2, why: '用对了' + (onset != null ? '，' + onset.toFixed(1) + ' 秒开口' : '') };
+  if (!used) return { g: 0, why: 'You did not use the phrase' };
+  if (!verdict.ok) return { g: 1, why: 'You used it, but the sentence needs a fix' };
+  if (peeked) return { g: 1, why: 'You needed to peek at the phrase' };
+  return onset != null && onset <= 3 ? { g: 3, why: 'Correct, started in ' + onset.toFixed(1) + ' s' } : { g: 2, why: 'Correct' + (onset != null ? ', started in ' + onset.toFixed(1) + ' s' : '') };
 }

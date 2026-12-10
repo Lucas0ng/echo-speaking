@@ -18,17 +18,20 @@ function gapPromptPart(stuck) {
   return '\nThe learner stopped for 2 seconds or more in the middle of a sentence at these points ("‖" marks the stop):\n'
     + stuck.slice(0, 8).map((g, i) => (i + 1) + '. "' + g.before + ' ‖ ' + g.after + '" (' + g.secs + ' s)').join('\n')
     + '\nAlso include "gaps": for each point where they were clearly searching for a word or a way to say something, '
-    + '{"en": "the natural phrase or short sentence they needed, under 15 words, one way of saying it (no alternatives with /)", "zh": "中文意思", "why_zh": "中文一句：卡在哪"}. '
+    + '{"en": "the natural phrase or short sentence they needed, under 15 words, one way of saying it (no alternatives with /)", "cue": "a short English situation where you would say it, e.g. At a café. Ask for a coffee.", "why": "one short simple English sentence: where they got stuck"}. '
     + 'Skip points where they were only deciding what to say next. Empty list if none.\n';
 }
-/* Add cards from a list of { en, zh }. kind: '卡壳' | '求助' | '改错' | '任务' | '复述'. Returns the English of the cards added. */
+/* Add cards from a list of { en, cue }. kind: 'Stuck' | 'Help' | 'Fix' | 'Goal' | 'Retell' (old Chinese kinds are mapped). Returns the English of the cards added.
+   The card's cue (second argument of addChunk) is an English situation cue; if the AI gave none it stays empty. */
+const GAP_KIND = { '卡壳': 'Stuck', '求助': 'Help', '改错': 'Fix', '任务': 'Goal', '复述': 'Retell' };
 function gapIngest(list, kind, src) {
+  kind = GAP_KIND[kind] || kind;
   const added = [];
   for (const g of (Array.isArray(list) ? list : [])) {
     if (added.length >= GAP_MAX) break;
-    const en = String(g?.en || '').trim(), zh = String(g?.zh || '').trim();
-    if (!en || !zh || en.split(/\s+/).length > 20 || findChunk(en)) continue;
-    addChunk(en, zh, kind + ' · ' + (src || ''));
+    const en = String(g?.en || '').trim(), cue = String(g?.cue || '').trim();
+    if (!en || en.split(/\s+/).length > 20 || findChunk(en)) continue;
+    addChunk(en, cue, kind + ' · ' + (src || ''));
     added.push(en);
   }
   if (added.length) updateBadge();
@@ -37,7 +40,7 @@ function gapIngest(list, kind, src) {
 /* The notice shown under a review when cards were added. */
 function gapNotice(added) {
   if (!added?.length) return null;
-  return h('div', { class: 'notice' }, h('span', { text: '自动加入语块本 ' + added.length + ' 张，复习时看中文说整句：' }),
+  return h('div', { class: 'notice' }, h('span', { text: 'Added ' + added.length + (added.length === 1 ? ' card' : ' cards') + ' to Phrases. In review you see a short cue and say the whole sentence:' }),
     h('ul', { class: 'gap-list' }, added.map(en => h('li', { text: en }))),
-    h('span', { class: 'hint', text: '不想要的可以在语块本里删。' }));
+    h('span', { class: 'hint', text: 'You can delete any you do not want in Phrases.' }));
 }

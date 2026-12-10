@@ -1,9 +1,9 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>回声 · Echo</title>
+<title>Echo</title>
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -14,32 +14,47 @@
 <div class="app">
   <aside class="rail">
     <div class="brand">
-      <h1>回声 <span class="en">Echo</span></h1>
-      <p id="subline">加载中…</p>
+      <h1>Echo</h1>
+      <p id="subline">Loading…</p>
     </div>
-    <div class="habit" aria-label="练习习惯">
-      <div class="week" id="weekDots" aria-label="最近 7 天"></div>
+    <form class="rail-look" id="railLook" role="search">
+      <input type="search" id="railLookInput" placeholder="Look up a word" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Look up a word">
+    </form>
+    <div class="habit" aria-label="Practice habit">
+      <div class="week" id="weekDots" aria-label="Last 7 days"></div>
       <p id="habitLine"></p>
     </div>
     <nav class="nav" role="tablist">
-      <a href="#today" data-tab="today">今天</a>
-      <a href="#ielts" data-tab="ielts">雅思跟读</a>
-      <a href="#mine" data-tab="mine">我的素材</a>
-      <a href="#retell" data-tab="retell">4/3/2 复述</a>
-      <a href="#solo" data-tab="solo">自言自语</a>
-      <a href="#chunks" data-tab="chunks">语块本<span class="badge" id="dueBadge" hidden></span></a>
-      <a href="#errors" data-tab="errors">错误本<span class="badge" id="errBadge" hidden></span></a>
-      <a href="#pron" data-tab="pron">发音</a>
-      <a href="#chat" data-tab="chat">AI 对话</a>
-      <a href="#progress" data-tab="progress">进步</a>
-      <a href="#help" data-tab="help">怎么用</a>
-      <a href="#settings" data-tab="settings">设置</a>
+      <a href="#today" data-tab="today">Today</a>
+      <a href="#lookup" data-tab="lookup">Look Up</a>
+      <a href="#dictation" data-tab="dictation">Dictation</a>
+      <a href="#review" data-tab="review">Review<span class="badge" id="wordBadge" hidden></span></a>
+      <a href="#words" data-tab="words">My Words</a>
+      <a href="#progress" data-tab="progress">Progress</a>
+      <p class="nav-group">More practice</p>
+      <a href="#patterns" data-tab="patterns">Patterns</a>
+      <a href="#ielts" data-tab="ielts">IELTS Shadowing</a>
+      <a href="#mine" data-tab="mine">My Materials</a>
+      <a href="#chunks" data-tab="chunks">Phrases<span class="badge" id="dueBadge" hidden></span></a>
+      <a href="#errors" data-tab="errors">Fix-it List<span class="badge" id="errBadge" hidden></span></a>
+      <a href="#pron" data-tab="pron">Sounds</a>
+      <a href="#chat" data-tab="chat">AI Chat</a>
+      <a href="#retell" data-tab="retell">4/3/2 Retell</a>
+      <a href="#solo" data-tab="solo">Talk to Yourself</a>
+      <p class="nav-group"></p>
+      <a href="#help" data-tab="help">Help</a>
+      <a href="#settings" data-tab="settings">Settings</a>
     </nav>
     <p class="foot" id="railFoot"></p>
   </aside>
   <div class="main">
-    <button class="page-help" id="pageHelp" aria-label="这一页怎么用" aria-expanded="false">?</button>
+    <button class="page-help" id="pageHelp" aria-label="How this page works" aria-expanded="false">?</button>
     <main data-view="today" id="view-today"></main>
+    <main data-view="lookup" id="view-lookup" hidden></main>
+    <main data-view="dictation" id="view-dictation" hidden></main>
+    <main data-view="review" id="view-review" hidden></main>
+    <main data-view="words" id="view-words" hidden></main>
+    <main data-view="patterns" id="view-patterns" hidden></main>
     <main data-view="ielts" id="view-ielts" hidden></main>
     <main data-view="mine" id="view-mine" hidden></main>
     <main data-view="retell" id="view-retell" hidden></main>
@@ -70,5 +85,10 @@
 <script src="placement.js"></script>
 <script src="course.js"></script>
 <script src="app.js"></script>
+<script src="lexicon.js"></script>
+<script src="mywords.js"></script>
+<script src="dictation.js"></script>
+<script src="start.js"></script>
+<script src="patterns.js"></script>
 </body>
 </html>

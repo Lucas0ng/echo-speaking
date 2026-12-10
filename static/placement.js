@@ -9,11 +9,11 @@ let PLACEMENT_ERROR = '';
 const PLACEMENT_READY = (async () => {
   try {
     const res = await fetch('placement.json', { cache: 'no-cache' });
-    if (!res.ok) throw new Error('读不到定位题库 placement.json（' + res.status + '）');
+    if (!res.ok) throw new Error('Could not load placement.json (' + res.status + ')');
     const data = await res.json();
-    if (!data || !Array.isArray(data.levels) || !data.levels.length) throw new Error('placement.json 里没有 levels 数组');
+    if (!data || !Array.isArray(data.levels) || !data.levels.length) throw new Error('placement.json has no levels');
     for (const lv of data.levels) {
-      if (!lv || !Array.isArray(lv.items) || !lv.items.length) throw new Error('placement.json 里有一级没有题目');
+      if (!lv || !Array.isArray(lv.items) || !lv.items.length) throw new Error('placement.json has a level with no items');
     }
     PLACEMENT = data;
     return data;
@@ -41,7 +41,7 @@ function plMedian(xs) {
   const m = Math.floor(a.length / 2);
   return a.length % 2 ? a[m] : (a[m - 1] + a[m]) / 2;
 }
-const plOnset = v => (v == null || !Number.isFinite(+v) ? '—' : (+v).toFixed(1) + ' 秒');
+const plOnset = v => (v == null || !Number.isFinite(+v) ? '—' : (+v).toFixed(1) + ' s');
 
 /* ================= 开始 / 结束 ================= */
 function startPlacement() {
@@ -58,16 +58,16 @@ function startPlacement() {
   PL.result = null;
   PL.levels = (PLACEMENT?.levels || []).map((lv, k) => ({
     id: Number.isFinite(+lv?.id) ? +lv.id : k + 1,
-    name: String(lv?.name || ('第 ' + (k + 1) + ' 级')),
+    name: String(lv?.name || ('Level ' + (k + 1))),
     can: String(lv?.can || ''),
     items: (Array.isArray(lv?.items) ? lv.items : []).map(it => ({
-      cue_zh: String(it?.cue_zh ?? ''),
+      cue: String(it?.cue ?? ''),
       en: String(it?.en ?? ''),
       ok: null, onset: null, text: '', note: '', pending: false,
     })),
     waits: [],
   }));
-  if (!PLACEMENT) PL.error = PLACEMENT_ERROR || '定位题库没有载入';
+  if (!PLACEMENT) PL.error = PLACEMENT_ERROR || 'The speaking check did not load';
   plPaint();
   try { window.scrollTo({ top: 0 }); } catch {}
 }
@@ -139,7 +139,7 @@ async function plSay() {
       PL.phase = 'ask';
       PL.owner = '';
       plPaint();
-      alertBox('没录到声音：' + (e?.message || e));
+      alertBox('No sound was recorded: ' + (e?.message || e));
     }
     return;
   }
@@ -198,19 +198,19 @@ async function plNext(run) {
 }
 
 /* ================= 判分 ================= */
-const PL_PROMPT_HEAD = `You are grading a spoken placement test for an adult Chinese learner of English.
-For each item you get: the Chinese cue the learner saw, one reference answer (only one of many acceptable answers), and the speech-recognition transcript of what the learner said (may be empty).
+const PL_PROMPT_HEAD = `You are grading a spoken placement test for an adult learner of English.
+For each item you get: the English situation cue the learner saw, one reference answer (only one of many acceptable answers), and the speech-recognition transcript of what the learner said (may be empty).
 
 Judge meaning and form, not wording. Any natural way of saying it is as good as the reference.
 ok = 2: conveys the meaning of the cue in grammatical, natural-enough spoken English. Ignore punctuation, capitalisation, fillers, a self-correction, and tiny slips that speech recognition could have caused (a missing article, a plural -s).
-ok = 1: a listener would get the meaning, but there is a clear error in grammar or word choice (wrong tense, wrong word order, a missing verb, a Chinese-style construction).
+ok = 1: a listener would get the meaning, but there is a clear error in grammar or word choice (wrong tense, wrong word order, a missing verb, a construction copied from another language).
 ok = 0: empty, unfinished, the meaning is wrong or a listener would not understand.
 
 Items:`;
 
 function plPrompt(lv, list) {
-  const lines = list.map(({ it, i }) => (i + 1) + '. cue: ' + it.cue_zh + ' | reference: ' + it.en + ' | said: ' + (it.text || ''));
-  return PL_PROMPT_HEAD + '\n' + lines.join('\n') + '\n\nReturn JSON only: {"items": [{"i": 1, "ok": 0|1|2, "note_zh": "ok 小于 2 时用中文说问题在哪，不超过 20 个字；ok 为 2 时留空字符串"}]}';
+  const lines = list.map(({ it, i }) => (i + 1) + '. cue: ' + it.cue + ' | reference: ' + it.en + ' | said: ' + (it.text || ''));
+  return PL_PROMPT_HEAD + '\n' + lines.join('\n') + '\n\nReturn JSON only: {"items": [{"i": 1, "ok": 0|1|2, "note": "when ok is less than 2: say what is wrong in simple English, max 15 words; when ok is 2: empty string"}]}';
 }
 
 async function plGrade(run) {
@@ -229,9 +229,9 @@ async function plGrade(run) {
       const got = new Map((Array.isArray(j?.items) ? j.items : []).map(x => [+x.i, x]));
       for (const { it, i } of toGrade) {
         const x = got.get(i + 1);
-        if (!x || ![0, 1, 2].includes(+x.ok)) throw new Error('AI 判分结果不完整，重试判分。');
+        if (!x || ![0, 1, 2].includes(+x.ok)) throw new Error('The AI result was incomplete. Please try again.');
         it.ok = +x.ok;
-        it.note = it.ok === 2 ? '' : String(x.note_zh || '');
+        it.note = it.ok === 2 ? '' : String(x.note || '');
       }
     }
     lv.waits = [];
@@ -304,54 +304,54 @@ function plFinish() {
 function plConclusion() {
   if (!PL.result) return '';
   const n = PL.levels.length;
-  if (PL.result.start > n) return n === 6 ? '六级都张口就来，从成段表达学起。' : '全部 ' + n + ' 级都张口就来，从成段表达学起。';
-  if (PL.result.start <= 1) return '张口就来还没稳在第 1 级，从第 1 级的内容学起。';
-  return '张口就来稳在第 ' + (PL.result.start - 1) + ' 级，从第 ' + PL.result.start + ' 级的内容学起。';
+  if (PL.result.start > n) return n === 6 ? 'You answered fast and well on all six levels. Start with longer speaking.' : 'You answered fast and well on all ' + n + ' levels. Start with longer speaking.';
+  if (PL.result.start <= 1) return 'Level 1 is not easy yet. Start with Level 1.';
+  return 'You answered fast and well up to Level ' + (PL.result.start - 1) + '. Start with Level ' + PL.result.start + '.';
 }
 
 /* ================= 界面 ================= */
 function plTop(lv) {
   return h('div', { class: 'rbpl-top' },
-    h('span', { class: 'tag lamp', text: '定位测试' }),
-    h('span', { class: 'hint', text: '· 第 ' + (PL.cur + 1) + ' 级 / ' + plTotalLevels() + ' · 第 ' + Math.min(PL.i + 1, lv.items.length) + ' 题 / ' + lv.items.length }));
+    h('span', { class: 'tag lamp', text: 'Speaking check' }),
+    h('span', { class: 'hint', text: '· Level ' + (PL.cur + 1) + ' / ' + plTotalLevels() + ' · Question ' + Math.min(PL.i + 1, lv.items.length) + ' / ' + lv.items.length }));
 }
 
 function plPanel(root) {
   const lv = plCurrent();
-  if (!lv) return h('section', { class: 'panel rb-panel rbpl-panel' }, h('p', { class: 'err', text: PL.error || '定位题库没有载入' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, '回到今天')));
+  if (!lv) return h('section', { class: 'panel rb-panel rbpl-panel' }, h('p', { class: 'err', text: PL.error || 'The speaking check did not load' }), h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, 'Back to today')));
 
   if (PL.phase === 'grading' || PL.phase === 'gradeError') {
     const kids = [
       plTop(lv),
       PL.phase === 'grading'
-        ? h('p', { class: 'notice rbpl-wait', text: '判分中…' })
-        : h('p', { class: 'err', text: '判分没有完成：' + PL.error }),
+        ? h('p', { class: 'notice rbpl-wait', text: 'Checking your answers…' })
+        : h('p', { class: 'err', text: 'Checking did not finish: ' + PL.error }),
       PL.phase === 'grading'
-        ? h('p', { class: 'hint', text: '等这一级录的音全部识别完，再一起判。' })
-        : h('p', { class: 'hint', text: '已经录的内容还在，可以重试。' }),
+        ? h('p', { class: 'hint', text: 'We check this level once all your recordings are understood.' })
+        : h('p', { class: 'hint', text: 'Your recordings are saved. You can try again.' }),
     ];
-    if (PL.phase === 'gradeError') kids.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plRetry() }, '重试判分')));
+    if (PL.phase === 'gradeError') kids.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plRetry() }, 'Try again')));
     return h('section', { class: 'panel rb-panel rbpl-panel' }, ...kids);
   }
 
   const item = lv.items[Math.min(PL.i, lv.items.length - 1)];
   const kids = [
     plTop(lv),
-    h('p', { class: 'hint', text: '看到中文就开口，说完自动停。说不出就点「说不出」。' }),
-    h('p', { class: 'rbpl-cue', text: item?.cue_zh || '' }),
+    h('p', { class: 'hint', text: 'Read the cue and answer right away. It stops by itself. If you cannot say it, tap "Can\'t say it".' }),
+    h('p', { class: 'rbpl-cue', text: item?.cue || '' }),
   ];
   if (PL.phase === 'starting') {
-    kids.push(h('p', { class: 'notice rbpl-wait', text: '正在打开麦克风…' }));
+    kids.push(h('p', { class: 'notice rbpl-wait', text: 'Opening the microphone…' }));
   } else if (PL.phase === 'recording') {
-    kids.push(h('p', { class: 'notice rbpl-wait', text: '录音中… 说完自动停（最长 12 秒）。' }));
-    kids.push(h('div', { class: 'row' }, h('button', { class: 'btn rec', onclick: () => { try { Rec.stop(); } catch {} } }, ic('stop'), '停')));
+    kids.push(h('p', { class: 'notice rbpl-wait', text: 'Recording… It stops by itself (max 12 seconds).' }));
+    kids.push(h('div', { class: 'row' }, h('button', { class: 'btn rec', onclick: () => { try { Rec.stop(); } catch {} } }, ic('stop'), 'Stop')));
   } else if (PL.phase === 'error') {
     kids.push(h('p', { class: 'err', text: PL.error }));
-    kids.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, '回到今天')));
+    kids.push(h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, 'Back to today')));
   } else {
     kids.push(h('div', { class: 'row' },
-      h('button', { class: 'btn primary', onclick: () => plSay() }, ic('mic'), '说'),
-      h('button', { class: 'btn', onclick: () => plCantSay() }, '说不出')));
+      h('button', { class: 'btn primary', onclick: () => plSay() }, ic('mic'), 'Say it'),
+      h('button', { class: 'btn', onclick: () => plCantSay() }, 'Can\'t say it')));
   }
   return h('section', { class: 'panel rb-panel rbpl-panel' }, ...kids);
 }
@@ -359,22 +359,22 @@ function plPanel(root) {
 function plLevelDetail(row, meta, lv) {
   const kids = [
     h('div', { class: 'rbpl-level-head' },
-      h('h3', { class: 'rbpl-level-title', text: meta.name + ' · 第 ' + row.id + ' 级' }),
+      h('h3', { class: 'rbpl-level-title', text: meta.name + ' · Level ' + row.id }),
       meta.can ? h('p', { class: 'hint', text: meta.can }) : null,
-      h('p', { class: 'rbpl-level-stats mono', text: '说得出 ' + row.said + '/' + meta.total + ' · 张口就来 ' + row.fluent + '/' + meta.total + ' · 反应时间中位数 ' + plOnset(row.onset) })),
+      h('p', { class: 'rbpl-level-stats mono', text: 'Answered ' + row.said + '/' + meta.total + ' · Fast and good ' + row.fluent + '/' + meta.total + ' · Median reaction time ' + plOnset(row.onset) })),
   ];
   row.items.forEach((x, j) => {
-    const src = '定位测试 ' + meta.name;
+    const src = 'Speaking check ' + meta.name;
     kids.push(h('div', { class: 'rbpl-item' },
       h('div', { class: 'rbpl-item-head' },
-        h('span', { class: 'tag ' + (x.ok >= 2 ? 'good' : x.ok >= 1 ? 'lamp' : ''), text: x.ok >= 2 ? '说对了' : x.ok >= 1 ? '意思到了，有错' : '没说出' }),
-        h('span', { class: 'hint', text: '第 ' + (j + 1) + ' 题' })),
-      h('p', { class: 'rbpl-item-cue', text: lv.items[j]?.cue_zh || '' }),
+        h('span', { class: 'tag ' + (x.ok >= 2 ? 'good' : x.ok >= 1 ? 'lamp' : ''), text: x.ok >= 2 ? 'Correct' : x.ok >= 1 ? 'Understood, with mistakes' : 'No answer' }),
+        h('span', { class: 'hint', text: 'Question ' + (j + 1) })),
+      h('p', { class: 'rbpl-item-cue', text: lv.items[j]?.cue || '' }),
       h('p', { class: 'rbpl-item-said' },
-        h('span', { class: 'rbpl-label', text: '你说的' }),
-        x.text ? wordify(x.text, { mine: true, src }) : h('span', { class: 'hint', text: '（没听到 / 说不出）' })),
+        h('span', { class: 'rbpl-label', text: 'You said' }),
+        x.text ? wordify(x.text, { mine: true, src }) : h('span', { class: 'hint', text: '(nothing heard)' })),
       h('p', { class: 'rbpl-item-ref' },
-        h('span', { class: 'rbpl-label', text: '参考答案' }),
+        h('span', { class: 'rbpl-label', text: 'Example answer' }),
         wordify(lv.items[j]?.en || '', { src })),
       x.note ? h('p', { class: 'rbpl-note-line', text: x.note }) : null));
   });
@@ -385,28 +385,28 @@ function plResultView() {
   const res = PL.result;
   return h('div', { class: 'rbpl-result' },
     h('header', { class: 'lesson-head' },
-      h('h2', { class: 'lesson-title', text: '定位测试结果' }),
-      h('p', { class: 'intro', text: '只测了「看中文，立刻说英文」这一件事。测试不减倒计时。' })),
+      h('h2', { class: 'lesson-title', text: 'Speaking check result' }),
+      h('p', { class: 'intro', text: 'This check only tests one thing: answering right away in English. It does not count toward the countdown.' })),
     h('p', { class: 'rbpl-conclusion', text: plConclusion() }),
     h('div', { class: 'rbpl-table-wrap' },
       h('table', { class: 'rbpl-table' },
         h('thead', null, h('tr', null,
-          h('th', { text: '级别' }),
-          h('th', { text: '这一级考什么' }),
-          h('th', { text: '说得出' }),
-          h('th', { text: '张口就来' }),
-          h('th', { text: '反应时间中位数' }))),
+          h('th', { text: 'Level' }),
+          h('th', { text: 'What it tests' }),
+          h('th', { text: 'Answered' }),
+          h('th', { text: 'Fast and good' }),
+          h('th', { text: 'Median reaction time' }))),
         h('tbody', null, res.levels.map((row, k) => {
           const meta = res.meta[k];
           return h('tr', null,
-            h('td', null, h('b', { text: meta.name }), h('span', { class: 'rbpl-level-id', text: '第 ' + row.id + ' 级' })),
+            h('td', null, h('b', { text: meta.name }), h('span', { class: 'rbpl-level-id', text: 'Level ' + row.id })),
             h('td', { text: meta.can }),
             h('td', { class: 'rbpl-num', text: row.said + '/' + meta.total }),
             h('td', { class: 'rbpl-num', text: row.fluent + '/' + meta.total }),
             h('td', { class: 'rbpl-num', text: plOnset(row.onset) }));
         })))),
     h('div', { class: 'rbpl-levels' }, res.levels.map((row, k) => plLevelDetail(row, res.meta[k], PL.levels[k]))),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, '回到今天')));
+    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, 'Back to today')));
 }
 
 function renderPlacement(root) {
@@ -418,8 +418,8 @@ function renderPlacement(root) {
   }
   if (!PLACEMENT) {
     root.replaceChildren(h('section', { class: 'panel rb-panel rbpl-panel' },
-      h('p', { class: 'err', text: '定位题库没有载入：' + (PLACEMENT_ERROR || '检查 static/placement.json') }),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, '回到今天'))));
+      h('p', { class: 'err', text: 'The speaking check did not load: ' + (PLACEMENT_ERROR || 'check static/placement.json') }),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, 'Back to today'))));
     return;
   }
   root.replaceChildren(plPanel(root));

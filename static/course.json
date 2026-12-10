@@ -5,51 +5,51 @@
   "stages": [
     {
       "id": 1,
-      "name": "发声",
+      "name": "Sounds",
       "from": 3000,
       "to": 2880,
-      "can": "A1–A2 的句子不假思索"
+      "can": "Can say A1–A2 sentences without stopping to think."
     },
     {
       "id": 2,
-      "name": "成句",
+      "name": "Sentences",
       "from": 2880,
       "to": 2400,
-      "can": "日常的事都说得出"
+      "can": "Can talk about everyday things."
     },
     {
       "id": 3,
-      "name": "成段",
+      "name": "Paragraphs",
       "from": 2400,
       "to": 1700,
-      "can": "连着讲两分钟，能讨论"
+      "can": "Can speak for two minutes and join a discussion."
     },
     {
       "id": 4,
-      "name": "自如",
+      "name": "At ease",
       "from": 1700,
       "to": 800,
-      "can": "陌生话题也接得住"
+      "can": "Can follow and join in on new topics."
     },
     {
       "id": 5,
-      "name": "拓展",
+      "name": "Beyond",
       "from": 800,
       "to": 0,
-      "can": "站稳之后继续往上走"
+      "can": "Can keep moving up once you are steady."
     }
   ],
   "units": [
     {
       "id": "s1-u01",
       "stage": 1,
-      "title": "点单",
-      "can": "能在店里点单，并回答店员的追问。",
+      "title": "Ordering",
+      "can": "Can order at a counter and answer the staff's questions.",
       "sound": {
-        "title": "词重音",
-        "note_zh": "每个多音节词有**一个音节更响、更长、更高**。\n其余音节要**轻而短**，重音放错对方会听不出是哪个词。\n先记住词的重音位置，再放进句子里。",
+        "title": "Word stress",
+        "note": "Every word with more than one part has **one part that is louder, longer and higher**.\nThe other parts are **quiet and short**. If you stress the wrong part, people may not know which word you mean.\nLearn where the stress is first. Then put the word in a sentence.",
         "link": {
-          "label": "Rachel's English：Word Stress",
+          "label": "Rachel's English: Word Stress",
           "url": "https://rachelsenglish.com/"
         },
         "items": [
@@ -73,74 +73,74 @@
       },
       "pattern": {
         "frame": "I'd like ..., please.",
-        "note_zh": "点东西、提要求用 **I'd like + 想要的东西**，比 I want 客气。\nI'd 读成**一个音节** /aɪd/，please 放句尾，语气更软。",
+        "note": "To order or ask for something, say **I'd like + the thing you want**. It is more polite than I want.\n**I'd** is **one sound** /aɪd/. Put please at the end to sound softer.",
         "sentences": [
           {
-            "cue_zh": "我要一杯咖啡。",
+            "cue": "At a café. You want a coffee.",
             "cue_en": "coffee",
             "en": "I'd like a coffee, please."
           },
           {
-            "cue_zh": "两位，麻烦给张桌子。",
+            "cue": "At a restaurant. There are two of you. You need seats.",
             "cue_en": "table / two",
             "en": "I'd like a table for two, please."
           },
           {
-            "cue_zh": "我要鸡肉那份。",
+            "cue": "The waiter asks what you want. You choose the chicken.",
             "cue_en": "chicken",
             "en": "I'd like the chicken, please."
           },
           {
-            "cue_zh": "我想要点水。",
+            "cue": "You are thirsty at a restaurant. You want water.",
             "cue_en": "some water",
             "en": "I'd like some water, please."
           },
           {
-            "cue_zh": "我想试试这件。",
+            "cue": "You see a jacket in a shop. You want to try it.",
             "cue_en": "try / this one",
             "en": "I'd like to try this one, please."
           },
           {
-            "cue_zh": "我要靠窗的座位。",
+            "cue": "At a restaurant. You want to sit by the window.",
             "cue_en": "window seat",
             "en": "I'd like a window seat, please."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我要两张票。",
+            "cue": "At the cinema. You and a friend need tickets.",
             "cue_en": "two tickets",
             "en": "I'd like two tickets, please."
           },
           {
-            "cue_zh": "我想订一间今晚的房。",
+            "cue": "At a hotel desk. You need a place to sleep tonight.",
             "cue_en": "room / tonight",
             "en": "I'd like a room for tonight, please."
           },
           {
-            "cue_zh": "我要小份的。",
+            "cue": "The waiter asks what size. You want the little one.",
             "cue_en": "small",
             "en": "I'd like a small one, please."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在咖啡店柜台点单。要一杯饮料和一样吃的，店员会追问大小和堂食还是外带。",
+        "scene": "You are at the counter of a coffee shop. You want a drink and something to eat. The worker will ask about the size and whether it is for here or to go.",
         "role": "You are a barista at a busy coffee shop. Take the customer's order. Ask about the size and whether it is for here or to go.",
         "opener": "Hi there! What can I get for you today?",
-        "goal_zh": "用 I'd like ... 点一杯饮料和一样吃的，并回答大小、堂食还是外带两个问题。"
+        "goal": "Use I'd like ... to order a drink and something to eat. Answer the two questions: the size, and for here or to go."
       }
     },
     {
       "id": "s1-u02",
       "stage": 1,
-      "title": "能不能",
-      "can": "能客气地问对方能不能做一件事。",
+      "title": "Asking if you can",
+      "can": "Can politely ask if you may do something.",
       "sound": {
-        "title": "句重音",
-        "note_zh": "**实词要重**：名词、动词、形容词。\n冠词、介词、be 动词**一带而过**。\n别每个词一样重，对方才抓得住重点。",
+        "title": "Sentence stress",
+        "note": "**Words with meaning are strong**: words like coffee, sit, big.\nSmall words like a, the, in and is are **quick and quiet**.\nDon't say every word with the same force. Then people can hear your main idea.",
         "link": {
-          "label": "BBC：句子重音与节奏",
+          "label": "BBC: Sentence stress and rhythm",
           "url": "https://www.bbc.co.uk/learningenglish/english/features/pronunciation/tims-pronunciation-workshop-ep-14"
         },
         "items": [
@@ -164,74 +164,74 @@
       },
       "pattern": {
         "frame": "Can I ...?",
-        "note_zh": "**Can I + 动词原形?** 客气地问能不能做某事。\n句尾**升调**，等对方回答。",
+        "note": "**Can I + verb?** Use it to ask politely if you may do something.\nYour voice **goes up** at the end. Then wait for the answer.",
         "sentences": [
           {
-            "cue_zh": "我能坐这儿吗？",
+            "cue": "You see a free seat. Ask if it is OK to sit.",
             "cue_en": "sit / here",
             "en": "Can I sit here?"
           },
           {
-            "cue_zh": "给我来杯咖啡好吗？",
+            "cue": "At a café. You want a coffee. Ask politely.",
             "cue_en": "coffee",
             "en": "Can I have a coffee, please?"
           },
           {
-            "cue_zh": "可以刷卡吗？",
+            "cue": "At the counter. You want to pay with your card.",
             "cue_en": "pay / card",
             "en": "Can I pay by card?"
           },
           {
-            "cue_zh": "菜单能给我看看吗？",
+            "cue": "At a restaurant. You want to look at the food list.",
             "cue_en": "menu",
             "en": "Can I see the menu?"
           },
           {
-            "cue_zh": "能借你手机用一下吗？",
+            "cue": "Your battery is dead. You need your friend's phone for a minute.",
             "cue_en": "borrow / phone",
             "en": "Can I borrow your phone?"
           },
           {
-            "cue_zh": "我可以晚点到吗？",
+            "cue": "Ask your boss: tomorrow you will arrive a bit late.",
             "cue_en": "a little late",
             "en": "Can I come in a little late?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "能给我一杯水吗？",
+            "cue": "At a friend's home. You are thirsty.",
             "cue_en": "water",
             "en": "Can I have some water?"
           },
           {
-            "cue_zh": "我能用一下你的笔吗？",
+            "cue": "You need to write. Your friend has a pen.",
             "cue_en": "your pen",
             "en": "Can I use your pen?"
           },
           {
-            "cue_zh": "我能换到里面那张桌子吗？",
+            "cue": "You sit outside but it's cold. You see a table inside.",
             "cue_en": "move / table inside",
             "en": "Can I move to that table inside?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你在餐厅门口，想问清能不能给你一张桌子、能不能坐窗边、能不能刷卡。服务员会回答并反问你几位。",
+        "scene": "You are at the door of a restaurant. You want to ask for a table, a seat by the window, and if you can pay by card. The waiter will answer and ask how many people you are.",
         "role": "You are the host at a small restaurant. Answer the customer's questions and ask how many people are in their party.",
         "opener": "Good evening! Welcome. How many in your party?",
-        "goal_zh": "用 Can I ...? 问清三件事：能不能给你一张桌子、能不能坐窗边、能不能刷卡。"
+        "goal": "Use Can I ...? to ask three things: a table, a seat by the window, and paying by card."
       }
     },
     {
       "id": "s1-u04",
       "stage": 1,
-      "title": "问有没有",
-      "can": "能问对方有没有某样东西。",
+      "title": "Asking for things",
+      "can": "Can ask if someone has something.",
       "sound": {
-        "title": "连读",
-        "note_zh": "前词以辅音结尾、后词以元音开头时，**把辅音滑到后面**。\n听起来像连成一个词。\n例：take it 像 **ta-kit**，turn it on 像 tur-ni-ton。",
+        "title": "Linking",
+        "note": "When one word ends with a sound like t, k or n and the next word starts with a, e, i, o or u, **slide the end sound onto the next word**.\nIt sounds like one long word.\nFor example: take it sounds like **ta-kit**; turn it on sounds like tur-ni-ton.",
         "link": {
-          "label": "BBC：连读",
+          "label": "BBC: Linking",
           "url": "https://www.bbc.co.uk/learningenglish/english/features/pronunciation/tims-pronunciation-workshop-ep-1"
         },
         "items": [
@@ -255,74 +255,74 @@
       },
       "pattern": {
         "frame": "Do you have ...?",
-        "note_zh": "问对方有没有某样东西，用 **Do you have + 名词?**\n有就说 **Yes, I do**，没有就说 Sorry, I don't。",
+        "note": "To ask if someone has something, use **Do you have + noun?**\nSay **Yes, I do** if you have it. Say Sorry, I don't if you don't.",
         "sentences": [
           {
-            "cue_zh": "现在有空吗？",
+            "cue": "You must talk to your boss. Ask if they're free.",
             "cue_en": "minute",
             "en": "Do you have a minute?"
           },
           {
-            "cue_zh": "有饮用水吗？",
+            "cue": "At a café. You are thirsty. Ask for drinking water.",
             "cue_en": "water",
             "en": "Do you have any water?"
           },
           {
-            "cue_zh": "这件有中号吗？",
+            "cue": "In a shop. You hold a shirt. You need a medium.",
             "cue_en": "this / medium",
             "en": "Do you have this in medium?"
           },
           {
-            "cue_zh": "有手机充电器吗？",
+            "cue": "Your phone battery is low. You need a charger.",
             "cue_en": "charger",
             "en": "Do you have a phone charger?"
           },
           {
-            "cue_zh": "周五有空吗？",
+            "cue": "Ask your friend if they are free on Friday.",
             "cue_en": "time / Friday",
             "en": "Do you have time on Friday?"
           },
           {
-            "cue_zh": "有城市地图吗？",
+            "cue": "You are a tourist. You want a paper map of the city.",
             "cue_en": "map / city",
             "en": "Do you have a map of the city?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "有四人的位子吗？",
+            "cue": "At a restaurant. Your group has four people. You need seats.",
             "cue_en": "table / four",
             "en": "Do you have a table for four?"
           },
           {
-            "cue_zh": "有牛奶吗？",
+            "cue": "At a café. You want some milk for your tea.",
             "cue_en": "milk",
             "en": "Do you have any milk?"
           },
           {
-            "cue_zh": "十块钱能找开吗？",
+            "cue": "You have a ten-dollar bill. You need smaller money.",
             "cue_en": "change / ten dollars",
             "en": "Do you have change for ten dollars?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你在药店，一直咳嗽，想买止咳药。药剂师会问症状，你可以问有没有别的选择、怎么吃。",
+        "scene": "You are at a pharmacy. You have a cough and want medicine. The pharmacist asks about your symptoms. You can ask if there are other choices and how to take the medicine.",
         "role": "You are a pharmacist. Ask about the customer's symptoms, then answer questions about what you have and how to take it.",
         "opener": "Hi, how can I help you today?",
-        "goal_zh": "用 Do you have ...? 问出至少两种药，并问清一天吃几次。"
+        "goal": "Use Do you have ...? to find at least two kinds of medicine. Ask how many times a day to take it."
       }
     },
     {
       "id": "s1-u05",
       "stage": 1,
-      "title": "说我需要",
-      "can": "能说出自己必须做的事，并问清条件。",
+      "title": "Things you must do",
+      "can": "Can say what you must do and ask about the conditions.",
       "sound": {
-        "title": "断句",
-        "note_zh": "长句子别一口气冲完，**按意思切成几小组**。\n每组一口气，组间**停一小下**。\n停错地方会连错词，对方就要猜。",
+        "title": "Thought groups",
+        "note": "Don't say a long sentence in one go. **Cut it into small groups by meaning**.\nSay each group in one breath. **Pause a little** between groups.\nIf you pause in the wrong place, words get mixed up, and the listener has to guess.",
         "link": {
-          "label": "BBC：Tim's Pronunciation Workshop（30 集汇总）",
+          "label": "BBC: Tim's Pronunciation Workshop (30 episodes)",
           "url": "https://www.bbc.co.uk/learningenglish/english/features/pronunciation/tims-pronunciation-workshop-ep-30"
         },
         "items": [
@@ -346,74 +346,74 @@
       },
       "pattern": {
         "frame": "I need to ...",
-        "note_zh": "说必须做的事，用 **I need to + 动词原形**。\n比 must **口语**，意思和 **have to** 差不多。\n否定是 I don't need to。",
+        "note": "To say something you must do, use **I need to + verb**.\nIt is more **casual** than must. It means almost the same as **have to**.\nThe negative is I don't need to.",
         "sentences": [
           {
-            "cue_zh": "我六点前得给老板打个电话。",
+            "cue": "It is five o'clock. Your boss wants a call soon.",
             "cue_en": "call / boss / before six",
             "en": "I need to call my boss before six."
           },
           {
-            "cue_zh": "我得买点牛奶。",
+            "cue": "Your fridge has no milk. You are going out.",
             "cue_en": "buy / milk",
             "en": "I need to buy some milk."
           },
           {
-            "cue_zh": "我们得早点走。",
+            "cue": "You are late for the bus. Tell your friend you must go.",
             "cue_en": "we / leave early",
             "en": "We need to leave early."
           },
           {
-            "cue_zh": "我得去看医生。",
+            "cue": "You feel very sick. Tell your boss why you are going out.",
             "cue_en": "see a doctor",
             "en": "I need to see a doctor."
           },
           {
-            "cue_zh": "你得在这儿签字。",
+            "cue": "You are a clerk. Tell the customer where to write their name.",
             "cue_en": "you / sign here",
             "en": "You need to sign here."
           },
           {
-            "cue_zh": "我得给手机充电。",
+            "cue": "Your phone is at five percent. You are home now.",
             "cue_en": "charge / phone",
             "en": "I need to charge my phone."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "今天得把这事做完。",
+            "cue": "Your work is due tonight. Tell your colleague.",
             "cue_en": "finish / today",
             "en": "I need to finish this today."
           },
           {
-            "cue_zh": "我得去接孩子。",
+            "cue": "School ends at three. Tell your boss why you leave.",
             "cue_en": "pick up / kids",
             "en": "I need to pick up my kids."
           },
           {
-            "cue_zh": "我得交房租。",
+            "cue": "Today is the first of the month. Money is due.",
             "cue_en": "pay / rent",
             "en": "I need to pay the rent."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在看一套出租房。房东问你觉得怎么样、什么时候能搬，你要问清房租含不含水电，并说搬进来之前要做的事。",
+        "scene": "You are looking at a flat to rent. The landlord asks what you think and when you can move in. You want to ask if the rent includes water and power, and say what you must do before you move in.",
         "role": "You are the landlord showing a small apartment. Answer the learner's questions about rent and utilities, ask when they want to move in, and ask if there is anything they need to do before moving in.",
         "opener": "Hi! Come on in. So, what do you think of the place?",
-        "goal_zh": "用 I need to ... 说出至少两件搬进来之前要做的事，并问清房租含不含水电。"
+        "goal": "Use I need to ... to say at least two things you must do before you move in. Ask if the rent includes water and power."
       }
     },
     {
       "id": "s1-u08",
       "stage": 1,
-      "title": "请人帮忙",
-      "can": "能客气地请别人重复、放慢或帮忙。",
+      "title": "Asking for help",
+      "can": "Can politely ask someone to repeat, slow down or help.",
       "sound": {
-        "title": "/æ/ 和 /e/",
-        "note_zh": "**/æ/** 嘴张大，下巴放下来，像 bad、cat。\n**/e/** 嘴张得小一点，像 bed、pen。\n例：bad 说成 bed，对方会以为你在说床。",
+        "title": "/æ/ and /e/",
+        "note": "**/æ/**: open your mouth wide and drop your jaw, as in bad, cat.\n**/e/**: open your mouth less, as in bed, pen.\nFor example: if you say bad like bed, people may think of a bed.",
         "link": {
-          "label": "Sounds American：/æ/（bad）",
+          "label": "Sounds American: /æ/ (bad)",
           "url": ""
         },
         "items": [
@@ -437,62 +437,62 @@
       },
       "pattern": {
         "frame": "Could you ...?",
-        "note_zh": "**Could you + 动词原形?** 比 Can you **更客气**。\n请人帮忙、重复、放慢时最常用。",
+        "note": "**Could you + verb?** It is **more polite** than Can you.\nUse it to ask someone to help, repeat, or slow down.",
         "sentences": [
           {
-            "cue_zh": "能再说一遍吗？",
+            "cue": "You didn't hear the last words. Ask the person to repeat.",
             "cue_en": "say / again",
             "en": "Could you say that again?"
           },
           {
-            "cue_zh": "能帮我弄一下这个吗？",
+            "cue": "You can't do this form. Ask a colleague for help.",
             "cue_en": "help / this",
             "en": "Could you help me with this?"
           },
           {
-            "cue_zh": "能说慢一点吗？",
+            "cue": "A person talks too fast. Ask them to slow down.",
             "cue_en": "slower",
             "en": "Could you speak a little slower?"
           },
           {
-            "cue_zh": "能把窗打开吗？",
+            "cue": "The room is hot. Ask your friend about the window.",
             "cue_en": "window",
             "en": "Could you open the window?"
           },
           {
-            "cue_zh": "能把地址发我吗？",
+            "cue": "Your friend invites you to dinner. You don't know where.",
             "cue_en": "address",
             "en": "Could you send me the address?"
           },
           {
-            "cue_zh": "能把那个包递给我吗？",
+            "cue": "That bag is out of reach. Ask your friend to pass it.",
             "cue_en": "hand / bag",
             "en": "Could you hand me that bag?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "能把门关上吗？",
+            "cue": "It is noisy outside. Ask the person near the door.",
             "cue_en": "close / door",
             "en": "Could you close the door?"
           },
           {
-            "cue_zh": "能给我回个电话吗？",
+            "cue": "You are in a meeting. Ask the caller to phone later.",
             "cue_en": "call back",
             "en": "Could you call me back?"
           },
           {
-            "cue_zh": "能教我怎么弄吗？",
+            "cue": "You don't know how this machine works. Ask a colleague.",
             "cue_en": "show / how",
             "en": "Could you show me how?"
           }
         ]
       },
       "task": {
-        "scene_zh": "线上会议声音不清楚，你请旁边的同事重复一遍、说慢一点，并借一副耳机。同事会回答并问你听清没有。",
+        "scene": "The sound in an online meeting is bad. You ask the colleague next to you to repeat, to speak slower, and to lend you a pair of headphones. The colleague answers and asks if you can hear now.",
         "role": "You are the learner's coworker in the office. Respond to requests for help with the online meeting and lend headphones.",
         "opener": "Hey, what's up?",
-        "goal_zh": "用 Could you ...? 请同事重复一遍、说慢一点，并借到一副耳机。"
+        "goal": "Use Could you ...? to ask your colleague to repeat, to speak slower, and to lend you headphones."
       }
     },
     {
@@ -503,13 +503,13 @@
         "be",
         "chunk"
       ],
-      "title": "说来意",
-      "can": "能说明自己是谁、来办什么事。",
+      "title": "Why you came",
+      "can": "Can say who you are and why you came.",
       "sound": {
-        "title": "语调",
-        "note_zh": "陈述句和 what、how 开头的问句，**句尾往下掉**。\nyes/no 问句**句尾往上挑**，等对方回答。\n同一句话调子不同，意思就不同。↗ 升调，↘ 降调。",
+        "title": "Intonation",
+        "note": "Statements and questions that begin with what or how: your voice **goes down at the end**.\nYes/no questions: your voice **goes up at the end**, and you wait for the answer.\nThe same words with a different tune can mean something different. ↗ goes up, ↘ goes down.",
         "link": {
-          "label": "Rachel's English：Intonation（语调）",
+          "label": "Rachel's English: Intonation",
           "url": "https://rachelsenglish.com/"
         },
         "items": [
@@ -533,62 +533,62 @@
       },
       "pattern": {
         "frame": "I'm here for ...",
-        "note_zh": "说明来意用 **I'm here for + 名词/活动**。\nfor 后面直接接事情，如 the interview / a meeting。\n注意 **I'm** 不能丢，别说 I come here for。",
+        "note": "To say why you came, use **I'm here for + a noun or an activity**.\nPut the thing right after for, like the interview or a meeting.\nDon't drop **I'm**. Don't say I come here for.",
         "sentences": [
           {
-            "cue_zh": "我来应聘那个职位。",
+            "cue": "You arrive at a company. You applied for a job.",
             "cue_en": "job",
             "en": "I'm here for the job."
           },
           {
-            "cue_zh": "我来开会的。",
+            "cue": "You arrive at an office. The receptionist greets you.",
             "cue_en": "meeting",
             "en": "I'm here for the meeting."
           },
           {
-            "cue_zh": "我第一天来报到。",
+            "cue": "You arrive at your new office. It is your first day.",
             "cue_en": "first day",
             "en": "I'm here for my first day."
           },
           {
-            "cue_zh": "我来面试。",
+            "cue": "You arrive at a company. You have an interview.",
             "cue_en": "interview",
             "en": "I'm here for the interview."
           },
           {
-            "cue_zh": "我来参加培训，要找陈女士。",
+            "cue": "You arrive for training. You want to meet Ms. Chen.",
             "cue_en": "training / Ms. Chen",
             "en": "I'm here for the training. I need to see Ms. Chen."
           },
           {
-            "cue_zh": "我来上课的，能帮我告诉老师我到了吗？",
+            "cue": "You arrive for a class. Ask the clerk to tell the teacher.",
             "cue_en": "class / teacher",
             "en": "I'm here for the class. Could you tell the teacher I'm here?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我来拿票。",
+            "cue": "At the box office. You come to collect your tickets.",
             "cue_en": "tickets",
             "en": "I'm here for the tickets."
           },
           {
-            "cue_zh": "我来参加聚会。",
+            "cue": "At the door of a party. The host looks at you.",
             "cue_en": "party",
             "en": "I'm here for the party."
           },
           {
-            "cue_zh": "我来吃晚饭。",
+            "cue": "You arrive at a friend's house. They invited you to eat.",
             "cue_en": "dinner",
             "en": "I'm here for dinner."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在公司前台，来面试。你要说明来意、约的几点、找谁，并请前台帮忙转告。",
+        "scene": "You are at the front desk of a company for an interview. Say why you came, what time your appointment is, and who you want to see. Ask the receptionist to pass on a message.",
         "role": "You are the front desk at a company. The learner is here for an interview. Ask who they are and what time they're coming. Ask who they need to see. Give chances to use 'I'm here for ...' and 'I need to ...'. Also give chances for 'Could you ...?'.",
         "opener": "Hi, can I help you?",
-        "goal_zh": "用 I'm here for ... 说清来意、约的几点、找谁，并请前台帮忙转告；前台确认了你的名字和时间就算完成。"
+        "goal": "Use I'm here for ... to say why you came, what time your appointment is, and who you are seeing. Ask the receptionist to pass on a message. You are done when the receptionist confirms your name and the time."
       }
     },
     {
@@ -600,13 +600,13 @@
         "order",
         "vocab"
       ],
-      "title": "问在哪儿",
-      "can": "能问一个地方在哪儿。",
+      "title": "Where is it",
+      "can": "Can ask where a place is.",
       "sound": {
-        "title": "/iː/ 和 /ɪ/",
-        "note_zh": "**/iː/** 嘴角往两边拉开，声音长一点，像 sheep、seat。\n**/ɪ/** 嘴放松，短而轻，像 ship、sit。\n读错，对方会听成另一个词。",
+        "title": "/iː/ and /ɪ/",
+        "note": "**/iː/**: pull your lips wide and make the sound longer, as in sheep, seat.\n**/ɪ/**: relax your mouth, short and light, as in ship, sit.\nIf you get it wrong, people hear a different word.",
         "link": {
-          "label": "Sounds American：/ɪ/（ship）",
+          "label": "Sounds American: /ɪ/ (ship)",
           "url": ""
         },
         "items": [
@@ -630,62 +630,62 @@
       },
       "pattern": {
         "frame": "Where's the ...?",
-        "note_zh": "问一个地方在哪儿，用 **Where's the + 地点?**\n想说要**最近的那一个**，就在地点前面加 nearest：Where's the nearest bank?\n别漏掉 **'s**，说成 Where the bank 就不成句了。",
+        "note": "To ask where a place is, use **Where's the + place?**\nTo ask for the closest one, put nearest before the place: Where's the nearest bank?\nDon't drop **'s**. Where the bank is not a full sentence.",
         "sentences": [
           {
-            "cue_zh": "银行在哪儿？",
+            "cue": "You need a bank. Ask a stranger for directions.",
             "cue_en": "bank",
             "en": "Where's the bank?"
           },
           {
-            "cue_zh": "最近的药店在哪儿？",
+            "cue": "You have a headache. Ask a stranger for the closest pharmacy.",
             "cue_en": "nearest / pharmacy",
             "en": "Where's the nearest pharmacy?"
           },
           {
-            "cue_zh": "公交站在哪儿？",
+            "cue": "You want to take a bus. Ask a stranger for directions.",
             "cue_en": "bus stop",
             "en": "Where's the bus stop?"
           },
           {
-            "cue_zh": "最近的杂货店在哪儿？",
+            "cue": "You need food. Ask a stranger for the closest grocery store.",
             "cue_en": "nearest / grocery store",
             "en": "Where's the nearest grocery store?"
           },
           {
-            "cue_zh": "能说慢一点吗？最近的银行在哪儿？",
+            "cue": "Ask the stranger to slow down, then ask for a bank.",
             "cue_en": "slower / bank",
             "en": "Could you say that slower? Where's the nearest bank?"
           },
           {
-            "cue_zh": "我是来面试的，办公室在哪儿？",
+            "cue": "You arrive for an interview. You can't find the office.",
             "cue_en": "interview / office",
             "en": "I'm here for the interview. Where's the office?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "公园在哪儿？",
+            "cue": "You want a walk. Ask a stranger about the park.",
             "cue_en": "park",
             "en": "Where's the park?"
           },
           {
-            "cue_zh": "那家咖啡店在哪儿？",
+            "cue": "You want coffee. Ask a stranger for the coffee shop.",
             "cue_en": "coffee shop",
             "en": "Where's the coffee shop?"
           },
           {
-            "cue_zh": "最近的医院在哪儿？",
+            "cue": "Your friend is hurt. Ask for the closest hospital.",
             "cue_en": "nearest / hospital",
             "en": "Where's the nearest hospital?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你刚到一栋写字楼来面试，还没找到办公室。你走到门口问路人，最近的药店、银行、公交站各在哪儿；没听清就请对方再说一遍。",
+        "scene": "You have just arrived at an office building for an interview and have not found the office. At the door you ask a passer-by where the nearest pharmacy, bank and bus stop are. If you didn't hear, ask the person to say it again.",
         "role": "You are a friendly passerby outside an office building. Ask the learner why they are here, then answer their Where's the ...? questions with short natural directions. Speak quickly or softly once or twice so they have a reason to use Could you ...? Give them chances to use Where's the ...?, Could you ...?, and I'm here for ... .",
         "opener": "Hi! You look a little lost. Can I help?",
-        "goal_zh": "用 Where's the ...? 问出药店、银行、公交站三个地方在哪儿，并用 I'm here for ... 说明自己来这儿做什么。"
+        "goal": "Use Where's the ...? to ask where the pharmacy, bank and bus stop are. Use I'm here for ... to say why you are here."
       }
     },
     {
@@ -696,13 +696,13 @@
         "be",
         "order"
       ],
-      "title": "附近有吗",
-      "can": "能问附近有没有某个地方，并问清最近的在哪儿。",
+      "title": "Is there one near",
+      "can": "Can ask if a place is close by and where the nearest one is.",
       "sound": {
-        "title": "弱读",
-        "note_zh": "to、a、the、can、and 这些小词要读得**又快又轻**。\n别一个个读清楚，句子才有**英语的节奏**。\n例：to 像 **/tə/**，can 像 /kən/。",
+        "title": "Weak forms",
+        "note": "Small words like to, a, the, can and and should be **quick and light**.\nDon't say each one clearly. That gives English its **rhythm**.\nFor example: to sounds like **/tə/**, can sounds like /kən/.",
         "link": {
-          "label": "BBC：弱读与功能词",
+          "label": "BBC: Weak forms",
           "url": "https://www.bbc.co.uk/learningenglish/english/features/pronunciation/tims-pronunciation-workshop-ep-5"
         },
         "items": [
@@ -726,62 +726,62 @@
       },
       "pattern": {
         "frame": "Is there a ... near here?",
-        "note_zh": "问附近有没有某个地方，用 **Is there a + 地方 + near here?**\n有就说 **Yes, there is**，没有就说 No, there isn't。\n**there is 不能省**，别说成 Is a bank near here。",
+        "note": "To ask if a place is close, use **Is there a + place + near here?**\nSay **Yes, there is** or No, there isn't.\n**Keep there is.** Don't say Is a bank near here.",
         "sentences": [
           {
-            "cue_zh": "这附近有超市吗？",
+            "cue": "You are new in the area. Ask a neighbor about a supermarket.",
             "cue_en": "supermarket",
             "en": "Is there a supermarket near here?"
           },
           {
-            "cue_zh": "附近有药店吗？",
+            "cue": "You need medicine. Ask a stranger about a pharmacy close by.",
             "cue_en": "pharmacy",
             "en": "Is there a pharmacy near here?"
           },
           {
-            "cue_zh": "这附近有好点的咖啡店吗？",
+            "cue": "You want good coffee. Ask a local person.",
             "cue_en": "good coffee shop",
             "en": "Is there a good coffee shop near here?"
           },
           {
-            "cue_zh": "这附近有大医院吗？",
+            "cue": "Ask a neighbor about a large hospital in this area.",
             "cue_en": "big hospital",
             "en": "Is there a big hospital near here?"
           },
           {
-            "cue_zh": "我来这儿工作的。这附近有银行吗？",
+            "cue": "Say you are in town for work. Then ask about a bank.",
             "cue_en": "work / bank",
             "en": "I'm here for work. Is there a bank near here?"
           },
           {
-            "cue_zh": "最近的药店在哪儿？这附近有公园吗？",
+            "cue": "Ask for the closest pharmacy. Then ask about a park.",
             "cue_en": "nearest pharmacy / park",
             "en": "Where's the nearest pharmacy? Is there a park near here?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "这附近有商场吗？",
+            "cue": "You want to shop. Ask a neighbor about a mall.",
             "cue_en": "mall",
             "en": "Is there a mall near here?"
           },
           {
-            "cue_zh": "这附近有邮局吗？",
+            "cue": "You must send a letter. Ask about a post office.",
             "cue_en": "post office",
             "en": "Is there a post office near here?"
           },
           {
-            "cue_zh": "这附近有公交站吗？",
+            "cue": "You want to go downtown. Ask a neighbor about a bus stop.",
             "cue_en": "bus stop",
             "en": "Is there a bus stop near here?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你刚搬进新公寓，在楼下碰到邻居。你要问附近有没有超市、药店和咖啡店，还想知道最近的那个在哪儿。",
+        "scene": "You have just moved into a new flat and meet a neighbor downstairs. Ask if there is a supermarket, a pharmacy and a coffee shop nearby. Also ask where the nearest one is.",
         "role": "You are a friendly neighbor in the same building. You meet the new tenant downstairs. Ask if they just moved in, then answer their questions about what is nearby (supermarket, pharmacy, coffee shop) with short, simple details. Give natural chances to use 'Is there a ... near here?' and 'Where's the nearest ...?'.",
         "opener": "Hi! Are you new here?",
-        "goal_zh": "用 Is there a ... near here? 问出超市、药店、咖啡店三个地方，并问清最近的那个在哪儿。"
+        "goal": "Use Is there a ... near here? to ask about a supermarket, a pharmacy and a coffee shop. Ask where the nearest one is."
       }
     },
     {
@@ -792,13 +792,13 @@
         "be",
         "chunk"
       ],
-      "title": "我准备好了",
-      "can": "能告诉对方自己准备好做某事了。",
+      "title": "Being ready",
+      "can": "Can tell someone you are ready to do something.",
       "sound": {
-        "title": "/θ/ 和 /s/",
-        "note_zh": "**/θ/** 舌尖轻放在上下牙之间，气从缝里出来，像 think、thank。\n**/s/** 舌尖在嘴里，不碰牙，像 sink、sank。\nthink 说成 sink，意思就变了。",
+        "title": "/θ/ and /s/",
+        "note": "**/θ/**: put the tip of your tongue lightly between your teeth and let air out, as in think, thank.\n**/s/**: keep your tongue inside your mouth, not touching your teeth, as in sink, sank.\nIf think sounds like sink, the meaning changes.",
         "link": {
-          "label": "Sounds American：/θ/（think）",
+          "label": "Sounds American: /θ/ (think)",
           "url": ""
         },
         "items": [
@@ -826,62 +826,62 @@
       },
       "pattern": {
         "frame": "I'm ready to ...",
-        "note_zh": "**be + ready** 是一套：说 I'm ready，不说 I ready。\n后面接 **to + 动词原形**：I'm ready to order。\n常见错误：漏掉 to，说成 I'm ready order。",
+        "note": "**be + ready** goes together: say I'm ready, not I ready.\nThen add **to + verb**: I'm ready to order.\nA common mistake: leaving out to, like I'm ready order.",
         "sentences": [
           {
-            "cue_zh": "我可以走了。",
+            "cue": "Your friends wait at the door. You have your coat on.",
             "cue_en": "go",
             "en": "I'm ready to go."
           },
           {
-            "cue_zh": "可以点菜了。",
+            "cue": "At a restaurant. You looked at the menu. The waiter arrives.",
             "cue_en": "order",
             "en": "I'm ready to order."
           },
           {
-            "cue_zh": "我可以开始了。",
+            "cue": "Your boss asks if you can begin the meeting.",
             "cue_en": "start",
             "en": "I'm ready to start."
           },
           {
-            "cue_zh": "我准备好谈了。",
+            "cue": "Your friend wants to discuss a problem. You are calm now.",
             "cue_en": "talk",
             "en": "I'm ready to talk."
           },
           {
-            "cue_zh": "我可以吃饭了，这附近有好吃的地方吗？",
+            "cue": "You are hungry and want lunch. Then ask about a good restaurant.",
             "cue_en": "eat / near here",
             "en": "I'm ready to eat. Is there a good place near here?"
           },
           {
-            "cue_zh": "我要结账了，麻烦拿一下账单。",
+            "cue": "You finished dinner. Tell the waiter, then ask for the bill.",
             "cue_en": "pay / bill",
             "en": "I'm ready to pay. Can I have the check, please?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我可以试试。",
+            "cue": "You feel brave. A friend offers a strange food.",
             "cue_en": "try",
             "en": "I'm ready to try."
           },
           {
-            "cue_zh": "我可以回答了。",
+            "cue": "A teacher asks a hard question. You know the answer.",
             "cue_en": "answer",
             "en": "I'm ready to answer."
           },
           {
-            "cue_zh": "我准备好学新东西了。",
+            "cue": "You are open to new things. A teacher offers a new class.",
             "cue_en": "learn",
             "en": "I'm ready to learn something new."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在餐厅坐下，服务员过来了。你先点一份主菜和一杯喝的，吃完再叫服务员结账。",
+        "scene": "You sit down in a restaurant and the waiter comes over. First order a main dish and a drink. When you finish eating, call the waiter and ask for the bill.",
         "role": "You are a friendly waiter at a small restaurant. Greet the guest and ask if they're ready. Offer a main dish and something to drink. Come back later and ask if they need anything. Give natural chances to use 'I'm ready to ...', 'I'd like ..., please.', 'Can I ...?' and 'Is there a ... near here?'.",
         "opener": "Hi! Are you ready to order?",
-        "goal_zh": "用 I'm ready to ... 说三次（点菜、开始吃、结账），并用 I'd like ..., please. 点好一份主菜和一杯喝的。"
+        "goal": "Use I'm ready to ... three times (to order, to eat, to pay). Use I'd like ..., please. to order a main dish and a drink."
       }
     },
     {
@@ -892,13 +892,13 @@
       "tags": [
         "—"
       ],
-      "title": "一趟出门",
-      "can": "能把前九节的句型连起来办完一趟事",
+      "title": "A trip out",
+      "can": "Can use the patterns from the first nine lessons to finish a trip out.",
       "sound": {
-        "title": "词尾辅音",
-        "note_zh": "词尾的辅音要**轻轻收住**。\n不能整个丢掉，也**不能加元音**。\n例：want 不要读成 \"wan-te\"。方括号里是要收住的尾音。",
+        "title": "Final consonants",
+        "note": "Finish the last sound of a word **gently**.\nDon't drop it completely, and **don't add a vowel** after it.\nFor example: say want, not \"wan-te\". The sounds in square brackets are the end sounds to finish.",
         "link": {
-          "label": "Sounds American：辅音与词尾收音",
+          "label": "Sounds American: Consonants and word endings",
           "url": "https://soundsamerican.net/"
         },
         "items": [
@@ -921,7 +921,7 @@
         ]
       },
       "pattern": {
-        "frame": "本块句型混着用",
+        "frame": "...",
         "frames": [
           "I'd like ..., please.",
           "Can I ...?",
@@ -933,35 +933,35 @@
           "Is there a ... near here?",
           "I'm ready to ..."
         ],
-        "note_zh": "这节把前九节的说法串起来：先说明来意，再问地方、问有没有，最后点菜。\n容易混的是：Could you 后面接动词，I'm here for 后面接名词；I need to 后面要接动词。\n每个短句只做一件事，两句用 and 或逗号连起来就好。",
+        "note": "This lesson mixes the patterns from the first nine lessons: say why you came, ask where things are, ask if they have something, and order food.\nEasy to mix up: Could you is followed by a verb, I'm here for is followed by a noun, and I need to is followed by a verb.\nEach short sentence does one job. Join two with and or a comma.",
         "sentences": [
           {
-            "cue_zh": "前台：说你来开会，顺便问洗手间在哪。",
+            "cue": "At reception. Say why you came, then ask for the restroom.",
             "cue_en": "meeting / restroom",
             "en": "I'm here for the meeting. Where's the restroom?"
           },
           {
-            "cue_zh": "问附近有没有药店，说自己得买点药。",
+            "cue": "Ask about a pharmacy close by. Say you must buy medicine.",
             "cue_en": "pharmacy / medicine",
             "en": "Is there a pharmacy near here? I need to buy some medicine."
           },
           {
-            "cue_zh": "药店：问有没有治咳嗽的，说自己得睡觉。",
+            "cue": "At a pharmacy. Ask for cough medicine. Say you want to sleep.",
             "cue_en": "something for a cough / sleep",
             "en": "Do you have something for a cough? I need to sleep tonight."
           },
           {
-            "cue_zh": "请对方说慢点，说明自己是来看咳嗽的。",
+            "cue": "A pharmacist talks fast. Ask for slower speech. Say why you came.",
             "cue_en": "slower / cough",
             "en": "Could you say that slower? I'm here for my cough."
           },
           {
-            "cue_zh": "餐厅：说可以点菜了，再要杯水。",
+            "cue": "In a restaurant. Tell the waiter you decided. Ask for water.",
             "cue_en": "order / water",
             "en": "I'm ready to order. Can I have some water, please?"
           },
           {
-            "cue_zh": "点鸡肉，问有没有靠窗的桌子。",
+            "cue": "Choose the chicken. Ask about a table by the window.",
             "cue_en": "chicken / window table",
             "en": "I'd like the chicken, please. Is there a table by the window?"
           }
@@ -969,10 +969,10 @@
         "swaps": []
       },
       "task": {
-        "scene_zh": "一次出门：先到前台说明来意，问洗手间在哪、附近有没有药店；到药店问有没有治咳嗽的药；最后在餐厅看菜单、点菜。",
+        "scene": "A trip out. First go to the front desk and say why you came. Ask where the restroom is and if there is a pharmacy nearby. At the pharmacy, ask for medicine for a cough. At last, read the menu in a restaurant and order.",
         "role": "You are the person at the front desk, then the pharmacist, then the waiter. Answer questions and help at each stop, and ask a follow-up of your own each time.",
         "opener": "Good morning. How can I help you today?",
-        "goal_zh": "用上本块至少 3 个不同的句型，办完说明来意、问路、买药和点菜。"
+        "goal": "Use at least 3 different patterns from this block to say why you came, ask where things are, buy medicine and order food."
       }
     },
     {
@@ -984,11 +984,11 @@
         "order",
         "vocab"
       ],
-      "title": "问价钱",
-      "can": "能问价格，并说出要不要买。",
+      "title": "Prices",
+      "can": "Can ask a price and say if you want to buy.",
       "sound": {
-        "title": "be 的缩读",
-        "note_zh": "**I'm、it's、where's 都只读一个音节**，不要拆成两个词。\nI'm 听起来像 aim，it's 像 its，where's 像 wears。\n这些缩读要**又轻又快**，重音放在后面的关键词上。",
+        "title": "Short forms of be",
+        "note": "**I'm, it's and where's are each only one sound.** Don't split them into two words.\nI'm sounds like aim, it's like its, where's like wears.\nSay them **quick and light**. Put the stress on the key word after them.",
         "link": {
           "label": "",
           "url": ""
@@ -1014,62 +1014,62 @@
       },
       "pattern": {
         "frame": "How much is ...?",
-        "note_zh": "问**一个东西**的价钱，用 **How much is + 名词?**\n问**几个东西**就把 is 换成 are：How much are these pens?\n最容易错的是漏掉 **is/are**，说成 How much this pen。",
+        "note": "To ask the price of **one thing**, use **How much is + noun?**\nFor **more than one thing**, change is to are: How much are these pens?\nThe most common mistake is leaving out **is/are**, like How much this pen.",
         "sentences": [
           {
-            "cue_zh": "这个多少钱？",
+            "cue": "You hold an item in a shop. Ask about the price.",
             "cue_en": "this",
             "en": "How much is this?"
           },
           {
-            "cue_zh": "这个本子多少钱？",
+            "cue": "You hold a notebook. Ask the clerk about the price.",
             "cue_en": "notebook",
             "en": "How much is this notebook?"
           },
           {
-            "cue_zh": "这支笔多少钱？",
+            "cue": "In a shop. You like this pen. Ask for the price.",
             "cue_en": "pen",
             "en": "How much is this pen?"
           },
           {
-            "cue_zh": "那几张票多少钱？",
+            "cue": "At a cinema. Ask for the price of those tickets.",
             "cue_en": "tickets",
             "en": "How much are the tickets?"
           },
           {
-            "cue_zh": "我可以结账了，一共多少钱？",
+            "cue": "You are done shopping. Tell the clerk, then ask the total.",
             "cue_en": "pay / how much",
             "en": "I'm ready to pay. How much is that?"
           },
           {
-            "cue_zh": "我要这个包，多少钱？",
+            "cue": "You want this bag. Tell the clerk, then ask the price.",
             "cue_en": "bag / how much",
             "en": "I'd like this bag, please. How much is it?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "这杯咖啡多少钱？",
+            "cue": "At a café. Ask the price of the coffee.",
             "cue_en": "coffee",
             "en": "How much is the coffee?"
           },
           {
-            "cue_zh": "这些笔多少钱？",
+            "cue": "In a shop. Ask the price of several pens.",
             "cue_en": "pens",
             "en": "How much are these pens?"
           },
           {
-            "cue_zh": "那个大本子多少钱？",
+            "cue": "You see a big notebook. Ask the price.",
             "cue_en": "big notebook",
             "en": "How much is the big notebook?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你在文具店，想买一个本子和两支笔。先问清楚价钱，觉得太贵就问有没有便宜的。",
+        "scene": "You are in a stationery shop. You want a notebook and two pens. Ask the prices first. If it is too expensive, ask if there is a cheaper one.",
         "role": "You work in a small shop that sells notebooks and pens. Answer questions about prices. If the person says it's too much, show something cheaper. Give them natural chances to use 'How much is ...?' and 'How much are ...?', and to review 'I'd like ..., please.'",
         "opener": "Hi, can I help you?",
-        "goal_zh": "用 How much is ...? 问出本子和笔的价钱，并说清楚要不要买。"
+        "goal": "Use How much is ...? to ask the prices of the notebook and the pens. Say clearly if you want to buy them."
       }
     },
     {
@@ -1080,11 +1080,11 @@
         "be",
         "prep"
       ],
-      "title": "说在哪儿",
-      "can": "能说出一个地方的位置：挨着什么、对面是什么、在哪条街。",
+      "title": "Saying where",
+      "can": "Can say where a place is: next to what, across from what, on which street.",
       "sound": {
-        "title": "/w/ 和 /v/（west / vest）",
-        "note_zh": "/w/ **双唇收圆**往前送气，像吹蜡烛：west。\n/v/ **上牙轻碰下唇**，出声，摸喉咙会抖：vest。\n先摆好口型再出声，**west 别读成 vest**。",
+        "title": "/w/ and /v/ (west / vest)",
+        "note": "**/w/**: **round your lips** and push air forward, like blowing out a candle: west.\n**/v/**: **lightly touch your top teeth to your bottom lip** and use your voice. Touch your throat. It shakes: vest.\nShape your mouth first, then make the sound. **Don't say west like vest.**",
         "link": {
           "label": "",
           "url": ""
@@ -1110,62 +1110,62 @@
       },
       "pattern": {
         "frame": "It's next to ...",
-        "note_zh": "说位置就用 **It's + next to / across from / on**：next to 挨着，across from 在马路对面，on 后面接街道名。\n介词后面一定要有名词：It's next to **the bank**。\n常见错误：**漏掉 is**，说成 It next to the bank。",
+        "note": "To say where something is, use **It's + next to / across from / on**: next to means beside, across from means on the other side of the road, on is followed by a street name.\nAfter these words there must be a noun: It's next to **the bank**.\nA common mistake: **leaving out is**, like It next to the bank.",
         "sentences": [
           {
-            "cue_zh": "在主街上。",
+            "cue": "Your friend can't find the shop. Give the street name: Main Street.",
             "cue_en": "on / Main Street",
             "en": "It's on Main Street."
           },
           {
-            "cue_zh": "挨着银行。",
+            "cue": "Describe the café's neighbor: the bank.",
             "cue_en": "next to / bank",
             "en": "It's next to the bank."
           },
           {
-            "cue_zh": "在学校对面。",
+            "cue": "The school is opposite the shop. Tell your friend.",
             "cue_en": "across from / school",
             "en": "It's across from the school."
           },
           {
-            "cue_zh": "在第二街上，超市对面。",
+            "cue": "Give the street, Second Street, and the shop opposite: the supermarket.",
             "cue_en": "Second Street / across from supermarket",
             "en": "It's on Second Street, across from the supermarket."
           },
           {
-            "cue_zh": "有的，就在公园旁边。",
+            "cue": "A friend asks about a nearby bar. Say yes, by the park.",
             "cue_en": "yes / next to park",
             "en": "Yes, there is. It's next to the park."
           },
           {
-            "cue_zh": "有，这附近有家药房，在第一街上。",
+            "cue": "A friend needs a pharmacy. Say yes and the street name.",
             "cue_en": "pharmacy / First Street",
             "en": "Yes, there's a pharmacy near here. It's on First Street."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "在公园对面。",
+            "cue": "The place is opposite the park. Tell a friend.",
             "cue_en": "across from / park",
             "en": "It's across from the park."
           },
           {
-            "cue_zh": "在第三街上。",
+            "cue": "Your friend asks which street. Answer: Third Street.",
             "cue_en": "on / Third Street",
             "en": "It's on Third Street."
           },
           {
-            "cue_zh": "挨着医院。",
+            "cue": "Describe the clinic's neighbor: the hospital.",
             "cue_en": "next to / hospital",
             "en": "It's next to the hospital."
           }
         ]
       },
       "task": {
-        "scene_zh": "你和朋友约在一家咖啡店见面，他一直找不到。他打电话过来，你要告诉他咖啡店在哪条街、挨着什么、对面是什么。",
+        "scene": "You are meeting a friend at a coffee shop, but your friend can't find it. Your friend calls you. Say which street the coffee shop is on, what it is next to, and what is across from it.",
         "role": "You are the friend on the phone. You are near the coffee shop area but can't find it. Ask where the coffee shop is, then ask what it is next to and what it is across from, so the learner can say 'It's next to ...'. Repeat the street name to check. Also give natural chances to use 'Where's the nearest ...?' and 'Is there a ... near here?'",
         "opener": "Hey, I'm on Main Street. I can't find the coffee shop.",
-        "goal_zh": "用 It's next to ... 说清咖啡店挨着什么，再说它在哪条街、对面是什么，朋友照着就能找到。"
+        "goal": "Use It's next to ... to say what the coffee shop is next to. Then say which street it is on and what is across from it. Your friend should be able to find it from what you say."
       }
     },
     {
@@ -1176,11 +1176,11 @@
         "be",
         "order"
       ],
-      "title": "问是不是",
-      "can": "能用 be 问句确认对方是不是某种情况。",
+      "title": "Checking",
+      "can": "Can check if something is true by asking Are you ...?",
       "sound": {
-        "title": "/ð/ 和 /d/（they / day）",
-        "note_zh": "发 /ð/ 时舌尖轻轻放在上下齿之间，**声带振动**，让气从舌齿间挤出；别咬太紧。\n发 /d/ 时舌尖抵住上齿龈，**短促爆破**，声带也振动，但舌头不伸出来。\n对比 they / day：/ð/ 有摩擦和咬舌感，/d/ 是干净的一声 **d**；多练 **the, they, today, drops**。",
+        "title": "/ð/ and /d/ (they / day)",
+        "note": "For /ð/, put your tongue tip lightly between your teeth, **use your voice**, and push air through the gap. Don't bite hard.\nFor /d/, press your tongue tip behind your top teeth and **make a short, sharp sound**. Use your voice too, but your tongue doesn't come out.\nCompare they / day: /ð/ has a buzzing, tongue-between-teeth feel; /d/ is a clean **d**. Practice **the, they, today, drops**.",
         "link": {
           "label": "",
           "url": ""
@@ -1210,62 +1210,62 @@
       },
       "pattern": {
         "frame": "Are you ...?",
-        "note_zh": "确认对方是不是某种身份或状态，用 **Are you + 形容词/名词?**，电话里问开不开、远不远很常用。\n回答用 **Yes, I am. / No, I'm not.**，不要说成 **Yes, I do.**。\n常见错误：漏掉 be，说 **You open today?**；要加 **Are**。",
+        "note": "To check what someone or something is like, use **Are you + a noun or a word like open/far?** It is very common on the phone: Are you open? Are you far?\nAnswer with **Yes, I am. / No, I'm not.** Don't say Yes, I do.\nA common mistake: leaving out **Are**, like **You open today?** Add **Are**.",
         "sentences": [
           {
-            "cue_zh": "你们还开着吗？",
+            "cue": "It is late. You phone a shop. Check its opening hours.",
             "cue_en": "still open",
             "en": "Are you still open?"
           },
           {
-            "cue_zh": "现在开门吗？",
+            "cue": "You phone a shop. Check if it is open right now.",
             "cue_en": "open / now",
             "en": "Are you open now?"
           },
           {
-            "cue_zh": "离这儿远吗？",
+            "cue": "You phone a pharmacy. Check how far it is from you.",
             "cue_en": "far / here",
             "en": "Are you far from here?"
           },
           {
-            "cue_zh": "在超市里面吗？",
+            "cue": "You phone a pharmacy. Check if it is in the supermarket.",
             "cue_en": "inside / supermarket",
             "en": "Are you inside the supermarket?"
           },
           {
-            "cue_zh": "今天开门吗？止咳糖多少钱？",
+            "cue": "Phone a pharmacy. Check today's hours, then the cough drops price.",
             "cue_en": "open / cough drops",
             "en": "Are you open today? How much are the cough drops?"
           },
           {
-            "cue_zh": "在银行旁边吗？是在医院对面吧？",
+            "cue": "Check with a pharmacy: near the bank, opposite the hospital.",
             "cue_en": "bank / across from",
             "en": "Are you next to the bank? It's across from the hospital, right?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "周末开门吗？",
+            "cue": "You phone a gym. Check if it opens on Saturday and Sunday.",
             "cue_en": "open / weekends",
             "en": "Are you open on weekends?"
           },
           {
-            "cue_zh": "在超市附近吗？",
+            "cue": "You phone a pharmacy. Check if it is close to the supermarket.",
             "cue_en": "near / supermarket",
             "en": "Are you near the supermarket?"
           },
           {
-            "cue_zh": "是医院里面那家吗？",
+            "cue": "Two pharmacies exist. Check if this one is in the hospital.",
             "cue_en": "one / inside hospital",
             "en": "Are you the one inside the hospital?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你在给药店打电话，想确认今天开不开、离你远不远、是不是医院旁边那家，还要问止咳糖多少钱。",
+        "scene": "You are calling a pharmacy. You want to check if it is open today, if it is far from you, and if it is the one next to the hospital. You also want to know the price of cough drops.",
         "role": "You work at a pharmacy and answer the phone. Ask what the person needs and which pharmacy they mean. Answer questions about opening times, how far, where it is, and price. Give real chances for Are you ...? and How much is/are ...? Also use It's next to, across from, or on ... . Use Is there a ___ near here? too.",
         "opener": "Hello?",
-        "goal_zh": "用 Are you ...? 问出至少三件事，并问清止咳糖多少钱。"
+        "goal": "Use Are you ...? to ask at least three things. Ask the price of cough drops."
       }
     },
     {
@@ -1275,11 +1275,11 @@
       "tags": [
         "be"
       ],
-      "title": "说这不是",
-      "can": "能说这不是、不对或不在。",
+      "title": "Saying no",
+      "can": "Can say that something is wrong, or not the one you want, or not there.",
       "sound": {
-        "title": "/r/ 和 /l/（right / light）",
-        "note_zh": "**/r/**：舌尖抬起但不碰上颚，嘴唇稍微收圆，像“日”但**不摩擦**。\n**/l/**：舌尖**顶住上牙后面的齿龈**，气从舌头两边出来。\n对比练 **right / light**，先慢后快。",
+        "title": "/r/ and /l/ (right / light)",
+        "note": "**/r/**: lift your tongue tip but don't touch the roof of your mouth. Round your lips a little. **No friction.**\n**/l/**: **press your tongue tip behind your top teeth**. Air goes out along both sides of your tongue.\nPractice **right / light**, slowly first, then faster.",
         "link": {
           "label": "",
           "url": ""
@@ -1305,62 +1305,62 @@
       },
       "pattern": {
         "frame": "It's not ...",
-        "note_zh": "**It's = it is**，不能省成 It not。\n说东西不对、不是、不在，用 **It's not + 形容词或名词**。\n常见错误：说成 It not right，或说成 No right。",
+        "note": "**It's = it is.** Don't shorten it to It not.\nTo say something is wrong, or not a certain thing, or not there, use **It's not + a word or noun**.\nCommon mistakes: It not right, or No right.",
         "sentences": [
           {
-            "cue_zh": "这个不对。",
+            "cue": "The clerk shows you the wrong dress. Tell her.",
             "cue_en": "not right",
             "en": "It's not right."
           },
           {
-            "cue_zh": "这不是我的尺码。",
+            "cue": "The clerk brings a shirt. The size is wrong for you.",
             "cue_en": "my size",
             "en": "It's not my size."
           },
           {
-            "cue_zh": "不是黑色的。",
+            "cue": "You wanted a black coat. This one is another color.",
             "cue_en": "black",
             "en": "It's not black."
           },
           {
-            "cue_zh": "这不是中号。",
+            "cue": "You asked for medium. The label shows another size.",
             "cue_en": "medium",
             "en": "It's not a medium."
           },
           {
-            "cue_zh": "这个尺码不对。黑色那件多少钱？",
+            "cue": "Wrong size. Ask the price of the black one.",
             "cue_en": "my size / black one",
             "en": "It's not my size. How much is the black one?"
           },
           {
-            "cue_zh": "颜色不对。你确定这是小号吗？",
+            "cue": "Wrong color. Ask if the clerk is sure it is small.",
             "cue_en": "my color / small / sure",
             "en": "It's not my color. Are you sure it's small?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "这不是我的包。",
+            "cue": "You see a bag on the chair. It belongs to someone else.",
             "cue_en": "my bag",
             "en": "It's not my bag."
           },
           {
-            "cue_zh": "还没开门。",
+            "cue": "You arrive at a shop at 7 am. The doors are shut.",
             "cue_en": "open",
             "en": "It's not open yet."
           },
           {
-            "cue_zh": "不在这儿。",
+            "cue": "You searched this room for the keys. Report the result.",
             "cue_en": "here",
             "en": "It's not here."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在服装店试衣服。店员拿错了尺码和颜色，你要说明这不是你要的，并重新要一件中号。",
+        "scene": "You are trying on clothes in a clothes shop. The worker brought the wrong size and color. Say it is not what you want and ask for a medium.",
         "role": "You work in a clothing shop. The customer wants a black medium. First bring the wrong one (a blue small) and ask how it fits. When they say what is wrong, bring the right one. Give natural chances to use 'It's not ...'. Also give chances to review 'How much is/are ...?', 'Is it ...?', 'Are you ...?' and 'I'd like ..., please.'",
         "opener": "Here you go. How does it fit?",
-        "goal_zh": "用 It's not ... 说清至少两处不对（尺码或颜色），并重新要一件中号。"
+        "goal": "Use It's not ... to say at least two things are wrong (size or color). Ask again for a medium."
       }
     },
     {
@@ -1371,11 +1371,11 @@
         "be",
         "prep"
       ],
-      "title": "问几点有空",
-      "can": "能问出时间，也能说出时间。",
+      "title": "Times",
+      "can": "Can ask for a time and say a time.",
       "sound": {
-        "title": "数字的重音：thirTEEN / THIRty",
-        "note_zh": "-teen 结尾的数字，重音在**后面**：thir**TEEN**、four**TEEN**。\n-ty 结尾的数字，重音在**前面**：**THIR**ty、**FOR**ty。\n两个词听上去很像，把**重音位置**说对，对方才不会听错。",
+        "title": "Number stress: thirTEEN / THIRty",
+        "note": "Numbers ending in -teen have stress at the **end**: thir**TEEN**, four**TEEN**.\nNumbers ending in -ty have stress at the **start**: **THIR**ty, **FOR**ty.\nThe two sound alike. Put the **stress** in the right place so people don't mishear you.",
         "link": {
           "label": "",
           "url": ""
@@ -1401,62 +1401,62 @@
       },
       "pattern": {
         "frame": "What time is ...?",
-        "note_zh": "问时间用 **What time is ...?**，is 一定要说出来，**不能省**。\n回答用 **It's at + 时间**：It's at nine thirty。时间前面用 **at**，不用 in 或 on。\n要问具体的事，就直接接在 is 后面：What time is the appointment?",
+        "note": "To ask about time, use **What time is ...?** You must say is. **Don't drop it.**\nTo answer, use **It's at + time**: It's at nine thirty. Use **at** before a time, not in or on.\nTo ask about a particular event, put it right after is: What time is the appointment?",
         "sentences": [
           {
-            "cue_zh": "现在几点？",
+            "cue": "You don't have a watch. Ask a stranger.",
             "cue_en": "time / now",
             "en": "What time is it now?"
           },
           {
-            "cue_zh": "火车几点？",
+            "cue": "At the station. Ask when the train leaves.",
             "cue_en": "train",
             "en": "What time is the train?"
           },
           {
-            "cue_zh": "晚饭几点？",
+            "cue": "You are a guest. Ask your host when you eat.",
             "cue_en": "dinner",
             "en": "What time is dinner?"
           },
           {
-            "cue_zh": "预约是几点？",
+            "cue": "You phone a clinic. Ask about the hour of your visit.",
             "cue_en": "appointment",
             "en": "What time is the appointment?"
           },
           {
-            "cue_zh": "你明天有空吗？会议几点？",
+            "cue": "Ask if your colleague is free tomorrow, then the meeting hour.",
             "cue_en": "free tomorrow / meeting",
             "en": "Are you free tomorrow? What time is the meeting?"
           },
           {
-            "cue_zh": "我上午没空，预约几点？",
+            "cue": "You are busy in the morning. Ask about the appointment hour.",
             "cue_en": "not free / morning",
             "en": "I'm not free in the morning. What time is the appointment?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "电影几点？",
+            "cue": "Ask your friend the start hour of the movie.",
             "cue_en": "movie",
             "en": "What time is the movie?"
           },
           {
-            "cue_zh": "聚会几点？",
+            "cue": "A friend invited you to a party. Ask the starting hour.",
             "cue_en": "party",
             "en": "What time is the party?"
           },
           {
-            "cue_zh": "面试几点？",
+            "cue": "You have a job interview soon. Ask the recruiter for the hour.",
             "cue_en": "interview",
             "en": "What time is the interview?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你打电话到一家诊所，想问明天有没有空位。对方给你一个时间，如果不行，就说清原因，再问别的时间。",
+        "scene": "You call a clinic to ask if there is a free time tomorrow. The person gives you a time. If it doesn't work, say why and ask for another time.",
         "role": "You are the receptionist at a doctor's office. Ask what the caller needs, offer times for tomorrow, and when a time doesn't work, ask why and offer another one. Give natural chances to use 'What time is ...?', 'Is it ...?', 'Are you ...?', 'I'm not ...', 'It's not ...', 'I need to ...' and 'I'm here for ...'.",
         "opener": "Hi, this is the doctor's office. How can I help?",
-        "goal_zh": "用 What time is ...? 问出明天至少两个空位，并说出其中一个的具体时间（It's at ...）。"
+        "goal": "Use What time is ...? to find at least two free times for tomorrow. Say one of the times (It's at ...)."
       }
     },
     {
@@ -1467,11 +1467,11 @@
         "be",
         "verb"
       ],
-      "title": "说我在干嘛",
-      "can": "能说自己此刻正在做什么、正要去哪儿。",
+      "title": "What you are doing",
+      "can": "Can say what you are doing right now and where you are going.",
       "sound": {
-        "title": "词尾 /n/ 和 /ŋ/（thin / thing）",
-        "note_zh": "/n/ 是**舌尖抵住上齿龈**，嘴巴微开，气从鼻子出来：thin。\n/ŋ/ 是**舌根抬起贴软腭**，舌尖放下：thing、waiting。\n-ing 的词尾要**收住鼻音**，别说成 -in，也别在后面多加一个 g。",
+        "title": "Final /n/ and /ŋ/ (thin / thing)",
+        "note": "**/n/**: **press your tongue tip behind your top teeth**, open your mouth a little, and let air come out through your nose: thin.\n**/ŋ/**: **lift the back of your tongue** to the roof of your mouth, with the tongue tip down: thing, waiting.\nAt the end of -ing words, **finish the nose sound**. Don't say -in, and don't add a hard g after it.",
         "link": {
           "label": "",
           "url": ""
@@ -1497,62 +1497,62 @@
       },
       "pattern": {
         "frame": "I'm ... right now.",
-        "note_zh": "说此刻正在做的事：**I'm + 动词-ing**，be 不能丢。\n别漏掉 I'm，也不要说成 I'm go，要说 I'm going。\n**right now** 放句尾，强调就是现在。",
+        "note": "To say what you are doing now, use **I'm + verb-ing**. Don't drop be.\nDon't leave out I'm, and don't say I'm go. Say I'm going.\nPut **right now** at the end of the sentence to say it is this moment.",
         "sentences": [
           {
-            "cue_zh": "我在排队呢。",
+            "cue": "Your friend calls. You are in a long queue. Tell them.",
             "cue_en": "wait / line",
             "en": "I'm waiting in line right now."
           },
           {
-            "cue_zh": "我在买咖啡。",
+            "cue": "Your friend calls. You are at the café counter.",
             "cue_en": "get / coffee",
             "en": "I'm getting coffee right now."
           },
           {
-            "cue_zh": "我正走去超市。",
+            "cue": "A friend calls. You are on the street, heading to the supermarket.",
             "cue_en": "walk / supermarket",
             "en": "I'm walking to the supermarket right now."
           },
           {
-            "cue_zh": "我正要去银行。",
+            "cue": "A friend calls. You are heading out to a bank.",
             "cue_en": "go / bank",
             "en": "I'm going to the bank right now."
           },
           {
-            "cue_zh": "我不在办公室。路不远，我正走过去。",
+            "cue": "Your boss asks about the office. You are close, on foot.",
             "cue_en": "office / far / walk",
             "en": "I'm not at the office. It's not far. I'm walking right now."
           },
           {
-            "cue_zh": "我在外面等着呢。面试几点？",
+            "cue": "You arrive early. Say you are outside, then ask the interview hour.",
             "cue_en": "outside / time / interview",
             "en": "I'm waiting outside right now. What time is the interview?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我在吃晚饭。",
+            "cue": "A friend calls during your evening meal.",
             "cue_en": "eat / dinner",
             "en": "I'm eating dinner right now."
           },
           {
-            "cue_zh": "我在药店等着。",
+            "cue": "A friend calls. You are standing in the pharmacy for your medicine.",
             "cue_en": "wait / pharmacy",
             "en": "I'm waiting at the pharmacy right now."
           },
           {
-            "cue_zh": "我在找我的笔记本。",
+            "cue": "A friend calls. You are searching your room for your notebook.",
             "cue_en": "look for / notebook",
             "en": "I'm looking for my notebook right now."
           }
         ]
       },
       "task": {
-        "scene_zh": "朋友打电话来，问你现在在哪儿、在干嘛、多久能到。你正在超市排队买东西，还没出发。",
+        "scene": "A friend calls and asks where you are, what you are doing, and how long until you arrive. You are in line at a supermarket and have not left yet.",
         "role": "You are the learner's friend. Call them on the phone. Ask where they are and what they're doing now. Say you want to meet soon but don't say the time, so the learner needs to ask 'What time is ...?'. Also give chances to review: I'm not..., It's not..., It's at..., It's next to... Keep it casual and short.",
         "opener": "Hey, where are you now?",
-        "goal_zh": "用 I'm ... right now. 说清自己此刻在做什么、现在不在哪儿，并问出见面时间。"
+        "goal": "Use I'm ... right now. to say what you are doing now and where you are not. Ask what time to meet."
       }
     },
     {
@@ -1563,11 +1563,11 @@
         "be",
         "chunk"
       ],
-      "title": "说我在找",
-      "can": "能告诉店员自己在找什么。",
+      "title": "Looking for something",
+      "can": "Can tell a shop worker what you are looking for.",
       "sound": {
-        "title": "/n/ 和 /l/（night / light）",
-        "note_zh": "**/n/** 是鼻音，舌尖抵住上齿龈，气从鼻子出来；**/l/** 舌尖也抵住上齿龈，气从舌头两边出来。\nnight 不要读成 light；词尾的 /n/ 要收住，别拖成 /l/。\n先慢读 **night—light**，再放进句子里连起来。",
+        "title": "/n/ and /l/ (night / light)",
+        "note": "**/n/** is a nose sound: press your tongue tip behind your top teeth, and air comes out of your nose. For **/l/**, your tongue tip is there too, but air comes out along the sides of your tongue.\nDon't say night like light. At the end of a word, finish /n/. Don't turn it into /l/.\nSay **night—light** slowly first. Then put them in a sentence.",
         "link": {
           "label": "",
           "url": ""
@@ -1593,62 +1593,62 @@
       },
       "pattern": {
         "frame": "I'm looking for ...",
-        "note_zh": "说自己在找某样东西，用 **I'm looking for + 名词**。\nfor 后面直接接你要找的东西，不要省掉 **I'm**。\n常见错误：**I looking for**、**I'm look for**。",
+        "note": "To say what you search for, use **I'm looking for + noun**.\nPut the thing right after for. Don't drop **I'm**.\nCommon mistakes: **I looking for**, **I'm look for**.",
         "sentences": [
           {
-            "cue_zh": "我在找我的手机。",
+            "cue": "Your phone is missing. Tell a friend what you want.",
             "cue_en": "phone",
             "en": "I'm looking for my phone."
           },
           {
-            "cue_zh": "我在找我的笔记本。",
+            "cue": "You can't see your notebook. Tell your colleague.",
             "cue_en": "notebook",
             "en": "I'm looking for my notebook."
           },
           {
-            "cue_zh": "我在找小号的。",
+            "cue": "A clerk asks if you need help. You want a small size.",
             "cue_en": "small size",
             "en": "I'm looking for a small size."
           },
           {
-            "cue_zh": "我在找治头疼的药。",
+            "cue": "At a pharmacy. Your head hurts. Tell the clerk.",
             "cue_en": "something / headache",
             "en": "I'm looking for something for a headache."
           },
           {
-            "cue_zh": "我在找药店，我现在在银行门口。",
+            "cue": "You want a pharmacy. You stand outside the bank. Tell a stranger.",
             "cue_en": "pharmacy / outside bank",
             "en": "I'm looking for the pharmacy. I'm at the bank right now."
           },
           {
-            "cue_zh": "我在找笔，我正列单子。",
+            "cue": "You are making a list. You have no pen.",
             "cue_en": "pen / list",
             "en": "I'm looking for a pen. I'm making a list right now."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我在找超市。",
+            "cue": "You are new in town. You want to find a supermarket.",
             "cue_en": "supermarket",
             "en": "I'm looking for the supermarket."
           },
           {
-            "cue_zh": "我在找我的票。",
+            "cue": "At the cinema door. Your tickets are missing.",
             "cue_en": "tickets",
             "en": "I'm looking for my tickets."
           },
           {
-            "cue_zh": "我在找中号。",
+            "cue": "In a shop. A clerk asks your size. Medium.",
             "cue_en": "medium",
             "en": "I'm looking for a medium."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在药店，头疼，想买药。告诉店员你在找什么，问有没有小包装、多少钱。",
+        "scene": "You are at a pharmacy with a headache and want medicine. Tell the worker what you are looking for. Ask if there is a small pack and how much it costs.",
         "role": "You work at the pharmacy. Ask what the person is looking for. Ask about the headache, and whether they want a small pack. Give chances to use 'I'm looking for ...'. Also give chances for 'Do you have ...?', 'How much is ...?', and 'How much are ...?'.",
         "opener": "How can I help you today?",
-        "goal_zh": "用 I'm looking for ... 说出要买的药或小包装，并问清有没有小包装和价钱。"
+        "goal": "Use I'm looking for ... to say what medicine or small pack you want. Ask if there is a small pack and the price."
       }
     },
     {
@@ -1660,11 +1660,11 @@
         "vocab",
         "chinglish"
       ],
-      "title": "问别的尺码",
-      "can": "能问同一样东西有没有别的尺码或颜色。",
+      "title": "Other sizes",
+      "can": "Can ask if the same thing comes in another size or color.",
       "sound": {
-        "title": "/ʌ/ 和 /ɑ/（cup / cop）",
-        "note_zh": "/ʌ/ 像短促的“啊”：嘴放松，舌头中间，**不要拖长**。\n/ɑ/ 嘴张大，舌头低而靠后，声音更开、更长。\n练 cup 和 cop 时，**先看嘴形**：cup 小开口，cop 大开口。",
+        "title": "/ʌ/ and /ɑ/ (cup / cop)",
+        "note": "**/ʌ/** is a short sound like a quick \"uh\": relaxed mouth, tongue in the middle, **don't make it long**.\n**/ɑ/**: open your mouth wide, tongue low and back. The sound is more open and longer.\nFor cup and cop, **look at your mouth first**: cup, small opening; cop, big opening.",
         "link": {
           "label": "",
           "url": ""
@@ -1690,62 +1690,62 @@
       },
       "pattern": {
         "frame": "Do you have this in ...?",
-        "note_zh": "问同一件商品有没有别的尺码或颜色：**Do you have this in + 尺码/颜色?**\n后面直接接 medium、black、another color，不加 a。\n常见错误：别说 **You have this medium?**，要加 **Do** 和 **in**。",
+        "note": "To ask if the same thing comes in another size or color, say **Do you have this in + size or color?**\nPut medium, black or another color right after in. Don't add a.\nA common mistake: **You have this medium?** Add **Do** and **in**.",
         "sentences": [
           {
-            "cue_zh": "这件有中号吗？",
+            "cue": "You hold a shirt in a shop. You want medium.",
             "cue_en": "this / medium",
             "en": "Do you have this in medium?"
           },
           {
-            "cue_zh": "有大号吗？",
+            "cue": "You hold a shirt in a shop. You want a bigger size.",
             "cue_en": "this / large",
             "en": "Do you have this in large?"
           },
           {
-            "cue_zh": "这件有黑色的吗？",
+            "cue": "In a shop. You like this jacket, but you want black.",
             "cue_en": "this / black",
             "en": "Do you have this in black?"
           },
           {
-            "cue_zh": "这件有别的颜色吗？",
+            "cue": "In a shop. You like this coat, but not its color.",
             "cue_en": "this / another color",
             "en": "Do you have this in another color?"
           },
           {
-            "cue_zh": "我在找一件夹克，这件有小号吗？",
+            "cue": "Tell the clerk you want a jacket. Ask about a small one.",
             "cue_en": "looking for / jacket / small",
             "en": "I'm looking for a jacket. Do you have this in small?"
           },
           {
-            "cue_zh": "我在找衬衫，这件有白色的吗？",
+            "cue": "You want a shirt. Ask the clerk about white.",
             "cue_en": "looking for / shirt / white",
             "en": "I'm looking for a shirt. Do you have this in white?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "这件有红色的吗？",
+            "cue": "In a shop. You like this scarf, but you want red.",
             "cue_en": "this / red",
             "en": "Do you have this in red?"
           },
           {
-            "cue_zh": "这件有别的尺码吗？",
+            "cue": "In a shop. This dress doesn't fit. Ask about other sizes.",
             "cue_en": "this / another size",
             "en": "Do you have this in another size?"
           },
           {
-            "cue_zh": "这件有小号吗？",
+            "cue": "In a shop. The shirt is big. You want small.",
             "cue_en": "this / small",
             "en": "Do you have this in small?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你在服装店试一件衣服，太小了。你想问有没有中号、有没有黑色，还想再试一次。",
+        "scene": "You are trying on clothes in a shop. This one is too small. Ask if there is a medium and if there is black. You want to try again.",
         "role": "You work in a shop. The person is trying on something too small. Ask about size and color. Give chances to use 'Do you have this in ...?'. Give chances to use 'I'm looking for ...' too. Offer chances for 'Can I ...?'. Let them say 'I'm not ...' and 'It's not ...'.",
         "opener": "Hi there, need help with anything?",
-        "goal_zh": "用 Do you have this in ...? 问出中号和黑色，并请店员让你再试一次。"
+        "goal": "Use Do you have this in ...? to ask for a medium and for black. Ask the worker if you can try it again."
       }
     },
     {
@@ -1755,11 +1755,11 @@
       "tags": [
         "chunk"
       ],
-      "title": "就要这个",
-      "can": "能当场决定要哪个，把想要的东西说出来。",
+      "title": "Deciding",
+      "can": "Can decide on the spot and say what you want.",
       "sound": {
-        "title": "'ll 的缩读和词尾暗 L（I'll / feel）",
-        "note_zh": "'ll 是 will 的缩读，**读成一个音，轻轻挂在前面**：I'll 像 /aɪl/。\n词尾暗 L：舌尖顶住上齿龈，**舌根后缩，声音闷在嘴里**，像 feel、well。\n别读成「爱-欧」，也别在后面加一个「欧」：不是 I-oh，也不是 fe-欧。",
+        "title": "'ll and dark L (I'll / feel)",
+        "note": "**'ll is short for will. Say it as one sound, lightly joined to the word before**: I'll sounds like /aɪl/.\nDark L at the end of a word: **press your tongue tip behind your top teeth, pull the back of your tongue back, and keep the sound inside your mouth**, as in feel, well.\nDon't say it as two sounds, like I-oh. Don't add an extra \"oh\" after it, like fe-oh.",
         "link": {
           "label": "",
           "url": ""
@@ -1789,62 +1789,62 @@
       },
       "pattern": {
         "frame": "I'll take ...",
-        "note_zh": "挑好了、下决心要买，就用 **I'll take + 要的东西**，等于「那我要这个」。\n后面接 it、this one、the red one、two pens 都可以。\n常见错误：说成 I take it，少了 'll；**一定要缩成 I'll**，才像随口决定。",
+        "note": "When you choose something and decide to buy it, say **I'll take + the thing you want**.\nYou can say it, this one, the red one or two pens after it.\nA common mistake: I take it, without 'll. **Say I'll**, so it sounds like a quick decision.",
         "sentences": [
           {
-            "cue_zh": "就要这个了。",
+            "cue": "You tried the shoes. You love them. Tell the clerk.",
             "cue_en": "it",
             "en": "I'll take it."
           },
           {
-            "cue_zh": "这些我都要了。",
+            "cue": "Tell the clerk your choice: all these socks.",
             "cue_en": "these",
             "en": "I'll take these."
           },
           {
-            "cue_zh": "拿红的那个吧。",
+            "cue": "Two scarves, red and blue. You choose the red.",
             "cue_en": "red one",
             "en": "I'll take the red one."
           },
           {
-            "cue_zh": "来两支笔。",
+            "cue": "At the stationery shop. You decide to buy two pens.",
             "cue_en": "two pens",
             "en": "I'll take two pens."
           },
           {
-            "cue_zh": "我在找笔记本，这本我要了。",
+            "cue": "You want a notebook. The clerk shows one. You choose it.",
             "cue_en": "looking for / notebook",
             "en": "I'm looking for a notebook. I'll take this one."
           },
           {
-            "cue_zh": "这个有黑色的吗？有的话我就要了。",
+            "cue": "Ask if this comes in black. Say you buy it if yes.",
             "cue_en": "this in black",
             "en": "Do you have this in black? If you do, I'll take it."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "要中号的吧。",
+            "cue": "A clerk shows small, medium and large. You decide: medium.",
             "cue_en": "medium",
             "en": "I'll take the medium."
           },
           {
-            "cue_zh": "那就要蓝色的。",
+            "cue": "You compare a green one and a blue one. Decide: blue.",
             "cue_en": "blue one",
             "en": "I'll take the blue one."
           },
           {
-            "cue_zh": "剩下的我全要了。",
+            "cue": "You pick up what is left on the shelf. Buy everything.",
             "cue_en": "the rest",
             "en": "I'll take the rest."
           }
         ]
       },
       "task": {
-        "scene_zh": "你在文具店，想买一本笔记本。店里有两种，你挑一本，再要两支笔，最后问清一共多少钱、能不能刷卡。",
+        "scene": "You are in a stationery shop and want a notebook. There are two kinds. Choose one, then ask for two pens. At last ask how much it all costs and if you can pay by card.",
         "role": "You are a clerk at a small shop that sells notebooks and pens. Show the customer two notebooks and answer questions about colors and what you have. Give natural chances to use I'll take ..., and also to review I'm looking for ..., Do you have this in ...?, Can I ...? and How much is ...? / How much are ...? Ask how many pens they want, then tell them the price.",
         "opener": "Hi there! Looking for anything special?",
-        "goal_zh": "用 I'll take ... 挑定一本笔记本、再要两支笔，并问清一共多少钱。"
+        "goal": "Use I'll take ... to choose one notebook and two pens. Ask how much it costs in all."
       }
     },
     {
@@ -1855,11 +1855,11 @@
       "tags": [
         "—"
       ],
-      "title": "逛商场买外套",
-      "can": "能在一家店里从找东西说到决定买。",
+      "title": "Buying a coat",
+      "can": "Can go from looking for something to deciding to buy it, in one shop.",
       "sound": {
-        "title": "回访：本块里自己错得最多的两个发音点",
-        "note_zh": "这节课回访两个最容易错的音。\n① **th /ð/**：this、these 的舌尖要轻轻碰到上下齿，别读成 dis。\n② **词尾 -s / -ts**：it's、coats 的尾音要收出来，不能吞掉。\n慢一点说，把这两个音说清楚，别人一下就听懂。",
+        "title": "Review: your two hardest sounds",
+        "note": "This lesson reviews the two sounds that are easiest to get wrong.\n① **th /ð/**: in this and these, touch your tongue lightly to your teeth. Don't say dis.\n② **final -s / -ts**: in it's and coats, say the end sound. Don't swallow it.\nGo slowly and make these two sounds clear. Then people understand at once.",
         "link": {
           "label": "",
           "url": ""
@@ -1884,7 +1884,7 @@
         ]
       },
       "pattern": {
-        "frame": "本块句型混着用",
+        "frame": "...",
         "frames": [
           "How much is ...?",
           "It's next to ...",
@@ -1896,35 +1896,35 @@
           "Do you have this in ...?",
           "I'll take ..."
         ],
-        "note_zh": "这节课把问时间、说明在找什么、问尺码和价钱串成一条线，最后用 I'll take it 收尾。\n容易混的是肯定和否定：It's medium 是「是中号」，It's not medium 才是「不是中号」，not 一丢意思就反了。\n问价钱用 How much is ...?，回答用 It's ...，两句常常连着说。",
+        "note": "This lesson links asking about time, saying what you look for, asking about size and price. At the end, say I'll take it.\nEasy to mix up: positive and negative. It's medium means it is medium. It's not medium means it is not. If you drop not, the meaning flips.\nTo ask a price use How much is ...? To answer use It's ... The two sentences often go together.",
         "sentences": [
           {
-            "cue_zh": "问几点关门，顺口说在找一件外套。",
+            "cue": "In a mall. Ask the closing hour. Say you want a coat.",
             "cue_en": "closing time / looking for a coat",
             "en": "What time is closing time? I'm looking for a coat."
           },
           {
-            "cue_zh": "问周日开不开门，说现在只是随便看看。",
+            "cue": "Ask if the shop opens on Sunday. Say you only look around.",
             "cue_en": "open Sunday / just looking",
             "en": "Are you open on Sunday? I'm just looking right now."
           },
           {
-            "cue_zh": "说在找外套，问这件有没有中号",
+            "cue": "Say you want a coat. Ask for a medium size.",
             "cue_en": "coat / medium",
             "en": "I'm looking for a coat. Do you have this in medium?"
           },
           {
-            "cue_zh": "问这件多少钱，再说一句：不便宜。",
+            "cue": "Ask the price of this one. Say it is expensive.",
             "cue_en": "how much / not cheap",
             "en": "How much is this one? It's not cheap."
           },
           {
-            "cue_zh": "拿错了，说明这件尺码不对、不是中号",
+            "cue": "The clerk gives you the wrong coat. Explain politely.",
             "cue_en": "wrong size / not medium",
             "en": "Sorry, this is the wrong size. It's not a medium."
           },
           {
-            "cue_zh": "说尺码对了，决定买这件",
+            "cue": "The new coat fits you. Say so and decide to buy it.",
             "cue_en": "right size / take it",
             "en": "It's the right size. I'll take it."
           }
@@ -1932,22 +1932,22 @@
         "swaps": []
       },
       "task": {
-        "scene_zh": "你在商场里，先要问清这家店几点关门，然后在找一件外套。店员会过来招呼你，你可以说只是看看，再看中一件问有没有中号、多少钱。如果拿给你的尺码不对，就说明一下；最后决定要哪一件。",
+        "scene": "You are in a mall. First ask what time the shop closes. Then look for a coat. The worker comes over. You can say you are just looking. Then you like one, and you ask about a medium and the price. If the size they bring is wrong, say so. At last decide which one to buy.",
         "role": "You are a shop assistant in a small clothing shop. Greet the customer, answer questions about closing time, sizes and prices, hand over one wrong size by mistake, then let the customer decide what to buy.",
         "opener": "Good morning! Can I help you find something?",
-        "goal_zh": "用上本块至少 3 个不同的句型，办完：问清关门时间、找到一件中号外套、问清价钱，最后决定买下。"
+        "goal": "Use at least 3 different patterns from this block to: ask the closing time, find a medium coat, ask the price, and decide to buy."
       }
     },
     {
       "id": "s1-u10",
       "stage": 1,
-      "title": "说以前",
-      "can": "能对比以前和现在的习惯。",
+      "title": "Before and now",
+      "can": "Can compare old habits with your life now.",
       "sound": {
-        "title": "词尾辅音",
-        "note_zh": "词尾的辅音要**轻轻收住**。\n不能整个丢掉，也**不能加元音**。\n例：want 不要读成 \"wan-te\"。方括号里是要收住的尾音。",
+        "title": "Final consonants",
+        "note": "Finish the last sound of a word **gently**.\nDon't drop it completely, and **don't add a vowel** after it.\nFor example: say want, not \"wan-te\". The sounds in square brackets are the end sounds to finish.",
         "link": {
-          "label": "Sounds American：辅音与词尾收音",
+          "label": "Sounds American: Consonants and word endings",
           "url": "https://soundsamerican.net/"
         },
         "items": [
@@ -1971,74 +1971,74 @@
       },
       "pattern": {
         "frame": "I used to ..., but now I ...",
-        "note_zh": "说以前的习惯用 **used to + 动词原形**。\n现在不这样了，用 **but now + 一般现在时**。\nused to 的 d 几乎不发音。",
+        "note": "To talk about an old habit, use **used to + verb**.\nIf it is different now, use **but now + a present sentence**.\nThe d in used to is almost silent.",
         "sentences": [
           {
-            "cue_zh": "我以前跑步，现在走路。",
+            "cue": "Your exercise changed over the years. Tell a friend.",
             "cue_en": "run / walk",
             "en": "I used to run, but now I walk."
           },
           {
-            "cue_zh": "我以前抽烟，现在不抽了。",
+            "cue": "A friend offers you a cigarette. You gave up smoking.",
             "cue_en": "smoke / don't",
             "en": "I used to smoke, but now I don't."
           },
           {
-            "cue_zh": "我以前住市中心，现在住这儿。",
+            "cue": "A friend asks about your old home in the city centre.",
             "cue_en": "downtown / here",
             "en": "I used to live downtown, but now I live here."
           },
           {
-            "cue_zh": "我们以前常在外面吃，现在自己做。",
+            "cue": "You and your wife changed your eating habits. Tell a friend.",
             "cue_en": "eat out / cook",
             "en": "We used to eat out, but now we cook."
           },
           {
-            "cue_zh": "她以前上夜班，现在上白班。",
+            "cue": "Your sister's job hours changed. Tell a friend about her.",
             "cue_en": "nights / days",
             "en": "She used to work nights, but now she works days."
           },
           {
-            "cue_zh": "我以前讨厌咖啡，现在很爱喝。",
+            "cue": "Your taste changed. A friend offers you coffee.",
             "cue_en": "hate coffee / love it",
             "en": "I used to hate coffee, but now I love it."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我以前打网球，现在游泳。",
+            "cue": "A friend asks about your sport. It changed over the years.",
             "cue_en": "tennis / swim",
             "en": "I used to play tennis, but now I swim."
           },
           {
-            "cue_zh": "他以前是老师，现在卖车。",
+            "cue": "Tell a friend about your uncle's old and new jobs.",
             "cue_en": "teacher / sells cars",
             "en": "He used to be a teacher, but now he sells cars."
           },
           {
-            "cue_zh": "我以前坐公交，现在骑车。",
+            "cue": "A friend asks how you travel to work. It changed.",
             "cue_en": "bus / bike",
             "en": "I used to take the bus, but now I bike."
           }
         ]
       },
       "task": {
-        "scene_zh": "多年没见的老朋友问你现在过得怎么样。他问你还做不做以前的运动、还住不住原来的地方，你说以前怎样、现在怎样。",
+        "scene": "An old friend you have not seen for years asks how you are. The friend asks if you still do the sport you did before and if you still live in the same place. Say how it was before and how it is now.",
         "role": "You are the learner's old friend. Ask what has changed in their life since you last met.",
         "opener": "Wow, it's been years! So what's new with you?",
-        "goal_zh": "用 I used to ..., but now I ... 说出一组以前和现在的变化，并回答朋友的一个追问。"
+        "goal": "Use I used to ..., but now I ... to give one change from before to now, and answer one more question from your friend."
       }
     },
     {
       "id": "s1-u09",
       "stage": 1,
-      "title": "说看法",
-      "can": "能说出自己的看法，并给出理由。",
+      "title": "Opinions",
+      "can": "Can give your opinion and a reason.",
       "sound": {
-        "title": "/θ/ 和 /s/",
-        "note_zh": "**/θ/** 舌尖轻放在上下牙之间，气从缝里出来，像 think、thank。\n**/s/** 舌尖在嘴里，不碰牙，像 sink、sank。\nthink 说成 sink，意思就变了。",
+        "title": "/θ/ and /s/",
+        "note": "**/θ/**: put the tip of your tongue lightly between your teeth and let air out, as in think, thank.\n**/s/**: keep your tongue inside your mouth, not touching your teeth, as in sink, sank.\nIf think sounds like sink, the meaning changes.",
         "link": {
-          "label": "Sounds American：/θ/（think）",
+          "label": "Sounds American: /θ/ (think)",
           "url": ""
         },
         "items": [
@@ -2062,74 +2062,74 @@
       },
       "pattern": {
         "frame": "I think ..., because ...",
-        "note_zh": "说看法用 **I think + 一句话**。\n给理由用 **because + 一句话**。\nbecause 后面要跟完整的主谓。",
+        "note": "To give your opinion, use **I think + a sentence**.\nTo give a reason, use **because + a sentence**.\nAfter because, say a full sentence: who + does what.",
         "sentences": [
           {
-            "cue_zh": "我觉得该等一等，因为在下雨。",
+            "cue": "It is wet outside. Say what you suggest and why.",
             "cue_en": "wait / raining",
             "en": "I think we should wait, because it's raining."
           },
           {
-            "cue_zh": "我觉得他说得对，因为他懂规则。",
+            "cue": "Is the referee right? Give your opinion and a reason.",
             "cue_en": "he's right / rules",
             "en": "I think he's right, because he knows the rules."
           },
           {
-            "cue_zh": "我觉得太贵了，因为要五十块。",
+            "cue": "A jacket costs fifty dollars. What is your opinion and why?",
             "cue_en": "too expensive / fifty dollars",
             "en": "I think it's too expensive, because it costs fifty dollars."
           },
           {
-            "cue_zh": "我觉得她累了，因为她上了一天班。",
+            "cue": "Your sister is quiet tonight. Guess how she feels, and why.",
             "cue_en": "she's tired / worked",
             "en": "I think she's tired, because she worked all day."
           },
           {
-            "cue_zh": "我觉得这个更好，因为小一点。",
+            "cue": "Two bags. Say which is better, and why.",
             "cue_en": "this one / smaller",
             "en": "I think this one is better, because it's smaller."
           },
           {
-            "cue_zh": "我觉得我们迷路了，因为我看不到路牌。",
+            "cue": "You can't find the road. Say what you guess, and why.",
             "cue_en": "lost / signs",
             "en": "I think we're lost, because I can't see any signs."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我觉得这主意不错，因为省时间。",
+            "cue": "A friend suggests a shortcut. Give your opinion and a reason.",
             "cue_en": "good idea / saves time",
             "en": "I think it's a good idea, because it saves time."
           },
           {
-            "cue_zh": "我觉得他需要帮忙，因为看着像迷路了。",
+            "cue": "A man with a map looks around. Guess, and say why.",
             "cue_en": "needs help / lost",
             "en": "I think he needs help, because he looks lost."
           },
           {
-            "cue_zh": "我觉得该走了，因为不早了。",
+            "cue": "It is getting late. Say what you suggest, and why.",
             "cue_en": "go now / late",
             "en": "I think we should go now, because it's late."
           }
         ]
       },
       "task": {
-        "scene_zh": "朋友想现在出门，你看了看天气和路程，觉得该等一等。朋友问你的意见，你要说看法和理由。",
+        "scene": "A friend wants to go out now. You look at the weather and the trip and think you should wait. Your friend asks for your opinion. Say what you think and why.",
         "role": "You are the learner's friend. Suggest going out now, then ask for their opinion and reason.",
         "opener": "So, should we go now or wait a bit?",
-        "goal_zh": "用 I think ..., because ... 说出现在该不该出门，并给出至少一个理由。"
+        "goal": "Use I think ..., because ... to say if you should go out now. Give at least one reason."
       }
     },
     {
       "id": "s1-u03",
       "stage": 1,
-      "title": "说计划",
-      "can": "能说出自己的计划，并回答时间和方式的问题。",
+      "title": "Plans",
+      "can": "Can talk about your plans and answer questions about time and how.",
       "sound": {
-        "title": "弱读",
-        "note_zh": "to、a、the、can、and 这些小词要读得**又快又轻**。\n别一个个读清楚，句子才有**英语的节奏**。\n例：to 像 **/tə/**，can 像 /kən/。",
+        "title": "Weak forms",
+        "note": "Small words like to, a, the, can and and should be **quick and light**.\nDon't say each one clearly. That gives English its **rhythm**.\nFor example: to sounds like **/tə/**, can sounds like /kən/.",
         "link": {
-          "label": "BBC：弱读与功能词",
+          "label": "BBC: Weak forms",
           "url": "https://www.bbc.co.uk/learningenglish/english/features/pronunciation/tims-pronunciation-workshop-ep-5"
         },
         "items": [
@@ -2153,74 +2153,74 @@
       },
       "pattern": {
         "frame": "I'm going to ...",
-        "note_zh": "说打算做的事，用 **be going to + 动词原形**。\n比 will 更像已经想好了。\n口语里 going to 常读得**快而轻**。",
+        "note": "To say what you plan to do, use **be going to + verb**.\nIt sounds more like you already decided than will does.\nIn speech, going to is often **quick and light**.",
         "sentences": [
           {
-            "cue_zh": "我今晚给她打电话。",
+            "cue": "Your friend asks about tonight. You plan to phone your sister.",
             "cue_en": "call her / tonight",
             "en": "I'm going to call her tonight."
           },
           {
-            "cue_zh": "我打算坐火车去。",
+            "cue": "Your friend asks how you will travel. Your plan: the train.",
             "cue_en": "train",
             "en": "I'm going to take the train."
           },
           {
-            "cue_zh": "我们下个月搬家。",
+            "cue": "Tell a friend your family's plan: new home, next month.",
             "cue_en": "move / next month",
             "en": "We're going to move next month."
           },
           {
-            "cue_zh": "我打算在家做饭。",
+            "cue": "A friend asks about dinner. Your plan is to cook at home.",
             "cue_en": "cook / at home",
             "en": "I'm going to cook at home."
           },
           {
-            "cue_zh": "他要开始一份新工作。",
+            "cue": "Your brother got a new job. He starts soon. Tell a friend.",
             "cue_en": "he / new job",
             "en": "He's going to start a new job."
           },
           {
-            "cue_zh": "我明天打算在家办公。",
+            "cue": "Your boss asks about tomorrow. Your plan: work from your flat.",
             "cue_en": "work from home / tomorrow",
             "en": "I'm going to work from home tomorrow."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我打算去看个医生。",
+            "cue": "You feel sick. Tell a friend your plan: a doctor visit.",
             "cue_en": "doctor",
             "en": "I'm going to see a doctor."
           },
           {
-            "cue_zh": "我们打算住两晚。",
+            "cue": "A hotel clerk asks how long you plan to stay. Two nights.",
             "cue_en": "two nights",
             "en": "We're going to stay two nights."
           },
           {
-            "cue_zh": "她今晚要学习。",
+            "cue": "Your sister has an exam. Say what she plans to do tonight.",
             "cue_en": "she / study",
             "en": "She's going to study tonight."
           }
         ]
       },
       "task": {
-        "scene_zh": "朋友问你周末有什么安排。你说要做的事，朋友会追问什么时候、怎么去、和谁一起。",
+        "scene": "A friend asks what you are doing this weekend. You say what you will do. Your friend asks when, how you will get there, and who is going with you.",
         "role": "You are the learner's friend. Ask about weekend plans, then follow up with questions about when, how, and who with.",
         "opener": "Hey! Any plans for the weekend?",
-        "goal_zh": "用 I'm going to ... 说出周末要做的一件事，并回答时间、怎么去两个追问。"
+        "goal": "Use I'm going to ... to say one thing you will do this weekend. Answer the questions about the time and how you will get there."
       }
     },
     {
       "id": "s1-u07",
       "stage": 1,
-      "title": "平时和今天",
-      "can": "能对比平时和今天的做法，并说明原因。",
+      "title": "Usual and today",
+      "can": "Can compare what you usually do with today and say why.",
       "sound": {
-        "title": "/iː/ 和 /ɪ/",
-        "note_zh": "**/iː/** 嘴角往两边拉开，声音长一点，像 sheep、seat。\n**/ɪ/** 嘴放松，短而轻，像 ship、sit。\n读错，对方会听成另一个词。",
+        "title": "/iː/ and /ɪ/",
+        "note": "**/iː/**: pull your lips wide and make the sound longer, as in sheep, seat.\n**/ɪ/**: relax your mouth, short and light, as in ship, sit.\nIf you get it wrong, people hear a different word.",
         "link": {
-          "label": "Sounds American：/ɪ/（ship）",
+          "label": "Sounds American: /ɪ/ (ship)",
           "url": ""
         },
         "items": [
@@ -2244,74 +2244,74 @@
       },
       "pattern": {
         "frame": "I usually ..., but today I'm ...",
-        "note_zh": "对比习惯和今天的情况。\n前面用**一般现在时**说习惯。\n后面用 **today I'm + 动词-ing** 说今天正在做或已定的事。",
+        "note": "Compare your habit with today.\nFirst part: use the **present** to say your habit.\nSecond part: use **today I'm + verb-ing** to say what you are doing today or have already planned.",
         "sentences": [
           {
-            "cue_zh": "我平时在家吃，今天在外面吃。",
+            "cue": "Your habit: lunch at home. This time, you are at a restaurant.",
             "cue_en": "eat at home / eat out",
             "en": "I usually eat at home, but today I'm eating out."
           },
           {
-            "cue_zh": "我平时坐公交，今天走路。",
+            "cue": "Your habit: the bus. This morning you are on foot.",
             "cue_en": "bus / walk",
             "en": "I usually take the bus, but today I'm walking."
           },
           {
-            "cue_zh": "我平时加班，今天早走。",
+            "cue": "Normally you work late. This evening you go home early.",
             "cue_en": "work late / leave early",
             "en": "I usually work late, but today I'm leaving early."
           },
           {
-            "cue_zh": "我平时喝茶，今天喝咖啡。",
+            "cue": "Your habit: tea. This morning you want coffee.",
             "cue_en": "tea / coffee",
             "en": "I usually drink tea, but today I'm drinking coffee."
           },
           {
-            "cue_zh": "我平时做饭，今天点披萨。",
+            "cue": "Normally you cook dinner. Tonight you phone a pizza place.",
             "cue_en": "cook / pizza",
             "en": "I usually cook, but today I'm ordering pizza."
           },
           {
-            "cue_zh": "我平时给她发短信，今天打电话。",
+            "cue": "Normally you send her messages. This time you ring her.",
             "cue_en": "text her / call her",
             "en": "I usually text her, but today I'm calling her."
           }
         ],
         "swaps": [
           {
-            "cue_zh": "我平时开车，今天坐火车。",
+            "cue": "Normally you go by car. This time you go by train.",
             "cue_en": "drive / train",
             "en": "I usually drive, but today I'm taking the train."
           },
           {
-            "cue_zh": "我平时起得早，今天睡懒觉。",
+            "cue": "Your habit: wake up early. This morning you stay in bed.",
             "cue_en": "get up early / sleep in",
             "en": "I usually get up early, but today I'm sleeping in."
           },
           {
-            "cue_zh": "我平时待在家，今天出门。",
+            "cue": "Normally you stay in. This time you are going outside.",
             "cue_en": "stay home / go out",
             "en": "I usually stay home, but today I'm going out."
           }
         ]
       },
       "task": {
-        "scene_zh": "同事看到你今天没在工位吃午饭，问你怎么了。你说平时怎样、今天怎样，还要解释原因。",
+        "scene": "A colleague sees that you are not eating lunch at your desk today and asks what is wrong. You say what you usually do and what you do today, and explain why.",
         "role": "You are the learner's coworker. Notice that they are not eating at their desk today, as they usually do. Ask what is different today and why.",
         "opener": "Hey, you're not eating at your desk today. What's up?",
-        "goal_zh": "用 I usually ..., but today I'm ... 说出一组平时和今天的对比，并给出原因。"
+        "goal": "Use I usually ..., but today I'm ... to compare your usual habit with today. Give a reason."
       }
     },
     {
       "id": "s1-u06",
       "stage": 1,
-      "title": "问要多久",
-      "can": "能问清做一件事要多久。",
+      "title": "How long",
+      "can": "Can ask how long something takes.",
       "sound": {
-        "title": "语调",
-        "note_zh": "陈述句和 what、how 开头的问句，**句尾往下掉**。\nyes/no 问句**句尾往上挑**，等对方回答。\n同一句话调子不同，意思就不同。↗ 升调，↘ 降调。",
+        "title": "Intonation",
+        "note": "Statements and questions that begin with what or how: your voice **goes down at the end**.\nYes/no questions: your voice **goes up at the end**, and you wait for the answer.\nThe same words with a different tune can mean something different. ↗ goes up, ↘ goes down.",
         "link": {
-          "label": "Rachel's English：Intonation（语调）",
+          "label": "Rachel's English: Intonation",
           "url": "https://rachelsenglish.com/"
         },
         "items": [
@@ -2339,62 +2339,62 @@
       },
       "pattern": {
         "frame": "How long does it take to ...?",
-        "note_zh": "问做一件事要多久，用 **How long does it take to + 动词原形?**\n回答用 **It takes + 时间**。",
+        "note": "To ask how much time something needs, use **How long does it take to + verb?**\nAnswer with **It takes + time**.",
         "sentences": [
           {
-            "cue_zh": "到那儿要多久？",
+            "cue": "You are going to the airport. Ask for the travel time.",
             "cue_en": "get there",
             "en": "How long does it take to get there?"
           },
           {
-            "cue_zh": "这个要煮多久？",
+            "cue": "You have a new recipe. Ask about the cooking time.",
             "cue_en": "cook / this",
             "en": "How long does it take to cook this?"
           },
           {
-            "cue_zh": "要学会得多久？",
+            "cue": "You want to learn the guitar. Ask a teacher about the time.",
             "cue_en": "learn / it",
             "en": "How long does it take to learn it?"
           },
           {
-            "cue_zh": "走到那儿要多久？",
+            "cue": "The shop is near. Ask a friend about the walking time.",
             "cue_en": "walk / there",
             "en": "How long does it take to walk there?"
           },
           {
-            "cue_zh": "办签证要多久？",
+            "cue": "You want a visa. Ask the office about the waiting time.",
             "cue_en": "visa",
             "en": "How long does it take to get a visa?"
           },
           {
-            "cue_zh": "坐公交到那儿要多久？",
+            "cue": "You will go by bus. Ask the driver for the travel time.",
             "cue_en": "get there / by bus",
             "en": "How long does it take to get there by bus?"
           }
         ],
         "swaps": [
           {
-            "cue_zh": "修好它要多久？",
+            "cue": "Your laptop is broken. Ask the repair shop for the time needed.",
             "cue_en": "fix / it",
             "en": "How long does it take to fix it?"
           },
           {
-            "cue_zh": "多久能收到回复？",
+            "cue": "You sent an email to a company. Ask about the waiting time.",
             "cue_en": "reply",
             "en": "How long does it take to get a reply?"
           },
           {
-            "cue_zh": "从这儿走过去要多久？",
+            "cue": "Ask a stranger about the walk to the station.",
             "cue_en": "walk / from here",
             "en": "How long does it take to walk from here?"
           }
         ]
       },
       "task": {
-        "scene_zh": "你在车站问去机场的大巴。工作人员会告诉你班次，你想知道路上多久、多久一班、在哪儿买票。",
+        "scene": "You are at the station asking about the bus to the airport. The worker tells you the times. You want to know how long the trip is, how often buses go, and where to buy a ticket.",
         "role": "You are a worker at the bus station. Answer questions about the airport bus: travel time, how often it runs, and where to buy tickets.",
         "opener": "Hi, can I help you find something?",
-        "goal_zh": "用 How long does it take to ...? 问清到机场要多久，并问出多久一班、在哪儿买票。"
+        "goal": "Use How long does it take to ...? to ask how long it takes to get to the airport. Also ask how often the bus goes and where to buy a ticket."
       }
     }
   ]
