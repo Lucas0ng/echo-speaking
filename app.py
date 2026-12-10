@@ -748,7 +748,7 @@ async def api_stt(
             q = accounts.check_quota(uid, "stt")
             max_secs = int(q.get("max_clip_secs") or 120)
         if secs > max_secs + 5:
-            raise HTTPException(400, f"Recording is too long for your current plan (limit {max_secs} s). Upgrade to Echo Pro or use your own API key for up to 4 minutes.")
+            raise HTTPException(400, f"Recording is too long (limit {max_secs} s). Add your own DeepSeek API key in Settings to record up to 4 minutes.")
         try:
             text = await cloud_asr_long(samples)
         except Exception as e:

@@ -554,7 +554,7 @@ def check_quota(user_id: str, metric: str) -> dict:
             hint = (
                 "Create a free account or add your own API key in Settings to continue."
                 if row["is_guest"]
-                else "Add your own API key in Settings for unlimited free practice, or upgrade to Echo Pro."
+                else "Add your own DeepSeek / Bailian API key in Settings to keep practising today, with no daily limit."
             )
             raise AppError(402, f"You have used today's allowance ({used}/{limit} {label}). {hint}")
         pending = PENDING_USAGE.get()

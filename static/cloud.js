@@ -1,28 +1,23 @@
 'use strict';
-/* Echo Cloud: sign-in / registration / guest trial, account & quota display, and Alipay billing / voucher slot.
+/* Echo Cloud: sign-in / registration / guest trial, account & daily allowance display, and browser-only API keys.
    Dormant in local desktop mode (when STATUS.cloud is falsy). */
 
 const CLOUD = {
   user: null,
   quota: null,
-  plans: null,
-  orders: [],
   tab: 'signin',
   busy: false,
   err: '',
   msg: '',
   notice: '',
   modal: null,
-  orderResult: null,
-  redeemMsg: '',
-  redeemErr: '',
   upgradeMsg: '',
   upgradeErr: '',
   byokMsg: {},
 };
 
 const BYOK_STORE_KEY = 'echo_byok_v1';
-const OWNER_BUDGET_NOTE = "The daily allowance runs on the site owner's own API keys—and the site owner is pretty broke. Please bring your own DeepSeek / Bailian API key below if you use this site regularly (free on Echo, no daily limits).";
+const OWNER_BUDGET_NOTE = "Echo has no paid plan. The daily allowance runs on the site owner's own API keys—and the site owner is pretty broke. When it runs out, add your own DeepSeek / Bailian API key below to keep practising (free on Echo, no daily limits).";
 
 function byokLoad() {
   try {
@@ -95,16 +90,6 @@ async function cloudRefreshAuth() {
     renderAccountChip();
     return j;
   } catch { return null; }
-}
-
-async function cloudLoadBilling() {
-  if (!STATUS?.cloud) return;
-  const [pl, od] = await Promise.all([
-    api('/api/billing/plans').catch(() => null),
-    CLOUD.user ? api('/api/billing/orders').catch(() => ({ orders: [] })) : Promise.resolve({ orders: [] }),
-  ]);
-  if (pl) CLOUD.plans = pl;
-  if (od && Array.isArray(od.orders)) CLOUD.orders = od.orders;
 }
 
 function cloudFmtDate(ts) {
@@ -220,7 +205,7 @@ function renderAccountChip() {
       metaText ? h('span', { class: 'acct-meta mono', text: metaText }) : null));
 }
 
-/* ================= Quota & Plan Reusable Views ================= */
+/* ================= Daily Allowance View ================= */
 function quotaMetersView(quota) {
   if (!quota) return null;
   const rows = [
@@ -238,94 +223,6 @@ function quotaMetersView(quota) {
         h('span', { class: 'mono small ' + (warn ? 'err' : 'muted'), text: used + ' / ' + lim })),
       h('div', { class: 'progress' }, h('i', { style: 'width:' + pct + '%' + (warn ? ';background:var(--accent)' : '') })));
   }));
-}
-
-function planCardsView(onAfterChange) {
-  const plans = (CLOUD.plans?.plans || []).filter(p => p.id !== 'free');
-  const gw = CLOUD.plans?.gateway || STATUS.billing || { provider: 'alipay', ready: false };
-  const u = CLOUD.user;
-  const box = h('div', { class: 'plan-grid' });
-
-  for (const p of plans) {
-    const active = (p.id === 'pro_monthly' && u?.plan === 'pro');
-    const btn = h('button', {
-      class: 'btn ' + (p.id === 'pro_monthly' ? 'primary' : ''),
-      disabled: CLOUD.busy,
-      onclick: async () => {
-        if (u?.is_guest) {
-          CLOUD.orderResult = { error: 'Save your guest account with an email first (in the Account box above), so your plan is tied to your account.' };
-          onAfterChange();
-          return;
-        }
-        CLOUD.busy = true; CLOUD.orderResult = null; onAfterChange();
-        try {
-          const res = await post('/api/billing/checkout', { sku: p.id });
-          CLOUD.orderResult = res;
-          await cloudLoadBilling();
-          if (res.pay_url) window.open(res.pay_url, '_blank', 'noopener');
-        } catch (e) {
-          CLOUD.orderResult = { error: e.message };
-        }
-        CLOUD.busy = false; onAfterChange();
-      },
-    }, active ? 'Extend with Alipay' : gw.ready ? 'Pay with Alipay' : 'Reserve with Alipay');
-
-    box.append(h('div', { class: 'plan-card' + (p.id === 'pro_monthly' ? ' featured' : '') },
-      h('div', { class: 'row' },
-        h('b', { class: 'grow', text: p.name }),
-        active ? h('span', { class: 'tag good', text: 'Active' }) : null),
-      h('div', { class: 'plan-price mono' }, '¥' + p.price_yuan.toFixed(p.price_yuan % 1 ? 1 : 0), h('small', { text: ' / ' + p.period })),
-      h('p', { class: 'hint', text: p.summary }),
-      h('ul', { class: 'plan-perks small muted' },
-        h('li', { text: p.limits.ai + ' AI replies & ' + p.limits.stt + ' speech checks / day' }),
-        h('li', { text: p.limits.audio_ai + ' AI pronunciation reviews / day' }),
-        h('li', { text: 'Up to ' + Math.round(p.limits.max_clip_secs / 60) + ' min per recording' })),
-      btn));
-  }
-
-  const wrap = h('div', { class: 'card' }, box);
-  if (CLOUD.orderResult) {
-    if (CLOUD.orderResult.error) wrap.append(h('p', { class: 'err', text: CLOUD.orderResult.error }));
-    else {
-      wrap.append(h('div', { class: 'notice' },
-        h('b', { text: 'Order ' + CLOUD.orderResult.order_id + ' · ¥' + Number(CLOUD.orderResult.amount_yuan || 0).toFixed(2) }),
-        h('p', { class: 'small muted', text: CLOUD.orderResult.message }),
-        CLOUD.orderResult.pay_url ? h('p', {}, h('a', { href: CLOUD.orderResult.pay_url, target: '_blank', rel: 'noopener' }, 'Open Alipay checkout')) : null));
-    }
-  }
-
-  // Redeem code slot (works immediately for judges, testers, and manual Alipay activation)
-  const codeIn = h('input', { class: 'text', type: 'text', placeholder: 'Enter voucher or Pro code (e.g. ECHO-XXXX)', autocomplete: 'off' });
-  const redeemForm = h('form', {
-    class: 'row redeem-row',
-    onsubmit: async e => {
-      e.preventDefault();
-      const c = codeIn.value.trim(); if (!c) return;
-      CLOUD.redeemMsg = ''; CLOUD.redeemErr = ''; CLOUD.busy = true; onAfterChange();
-      try {
-        const res = await post('/api/billing/redeem', { code: c });
-        CLOUD.user = res.user; CLOUD.quota = res.quota;
-        if (STATUS.auth) { STATUS.auth.user = res.user; STATUS.auth.quota = res.quota; }
-        CLOUD.redeemMsg = 'Activated ' + res.plan_name + '. Your new allowance is live now.';
-        codeIn.value = '';
-        await cloudLoadBilling();
-        renderAccountChip();
-      } catch (err) {
-        CLOUD.redeemErr = err.message;
-      }
-      CLOUD.busy = false; onAfterChange();
-    },
-  },
-    h('div', { class: 'grow' }, codeIn),
-    h('button', { class: 'btn', type: 'submit', disabled: CLOUD.busy }, 'Redeem code'));
-
-  wrap.append(
-    h('div', { class: 'redeem-box' },
-      h('h4', { class: 'sub-h', text: 'Have a voucher or trial code?' }),
-      redeemForm,
-      CLOUD.redeemMsg ? h('p', { class: 'small', style: 'color:var(--good)', text: CLOUD.redeemMsg }) : null,
-      CLOUD.redeemErr ? h('p', { class: 'err', text: CLOUD.redeemErr }) : null));
-  return wrap;
 }
 
 /* ================= Bring Your Own API Key (Browser-Only) ================= */
@@ -420,20 +317,19 @@ function closeUpgradeModal() {
 async function openUpgradeModal(reason = '') {
   if (!STATUS?.cloud) return;
   closeUpgradeModal();
-  await Promise.all([cloudRefreshAuth(), cloudLoadBilling()]);
+  await cloudRefreshAuth();
   const backdrop = h('div', {
     class: 'modal-backdrop',
     onclick: e => { if (e.target === backdrop) closeUpgradeModal(); },
   });
   const paint = () => {
-    const card = h('div', { class: 'modal-card', role: 'dialog', 'aria-label': 'Plan and daily allowance' },
+    const card = h('div', { class: 'modal-card', role: 'dialog', 'aria-label': 'Daily allowance' },
       h('div', { class: 'row' },
-        h('h2', { class: 'grow', text: 'Daily allowance & plans' }),
+        h('h2', { class: 'grow', text: 'Daily allowance' }),
         h('button', { class: 'btn ghost icon-btn', 'aria-label': 'Close', onclick: closeUpgradeModal }, ic('x'))),
       reason ? h('p', { class: 'notice', text: reason }) : null,
       quotaMetersView(CLOUD.quota),
       h('p', { class: 'notice', text: OWNER_BUDGET_NOTE }),
-      planCardsView(paint),
       byokCardView(paint, { compact: true }),
       h('div', { class: 'row' },
         h('span', { class: 'grow hint', text: 'Daily limits reset at 00:00 Beijing time. Cached word cards and phrases do not use your allowance.' }),
@@ -447,7 +343,7 @@ async function openUpgradeModal(reason = '') {
 
 /* ================= Cloud Settings Page ================= */
 async function renderCloudSettings(root, status) {
-  await Promise.all([cloudRefreshAuth(), cloudLoadBilling()]);
+  await cloudRefreshAuth();
   const U = await api('/api/usage').catch(() => null);
   const u = CLOUD.user;
   const q = U?.quota || CLOUD.quota;
@@ -511,27 +407,15 @@ async function renderCloudSettings(root, status) {
     frag.push(h('div', { class: 'prov' }, ...acctKids));
   }
 
-  // 2. Plan & daily allowance
+  // 2. Daily allowance
   frag.push(h('div', { class: 'prov' },
-    h('h3', { text: 'Plan & daily allowance (' + (q?.day || today()) + ')' }),
+    h('h3', { text: 'Daily allowance (' + (q?.day || today()) + ')' }),
     quotaMetersView(q),
     h('p', { class: 'notice', text: OWNER_BUDGET_NOTE }),
-    h('p', { class: 'hint', text: 'Resets daily at 00:00 Beijing time. Cached word cards and TTS audio do not count against your allowance.' }),
-    planCardsView(() => renderSettings())));
+    h('p', { class: 'hint', text: 'Resets daily at 00:00 Beijing time. Cached word cards and TTS audio do not count against your allowance.' })));
 
   // 2b. Bring Your Own API Key (free, browser-only)
   frag.push(byokCardView(() => renderSettings()));
-
-  // 3. Recent orders
-  if (CLOUD.orders.length) {
-    frag.push(h('div', { class: 'prov' },
-      h('h3', { text: 'Orders' }),
-      CLOUD.orders.map(o => h('div', { class: 'usage-row' },
-        h('span', { class: 'grow', text: o.plan_name + ' · ' + o.id }),
-        h('span', { class: 'hint', text: cloudFmtDate(o.created_at) + ' · ' + o.provider }),
-        h('span', { class: 'tag ' + (o.status === 'paid' ? 'good' : ''), text: o.status }),
-        h('b', { class: 'mono', text: '¥' + Number(o.amount_yuan || 0).toFixed(2) })))));
-  }
 
   // 4. Learning levels
   frag.push(settingsLearning(status));
