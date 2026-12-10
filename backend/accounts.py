@@ -37,8 +37,8 @@ PLANS: dict[str, dict] = {
         "price_yuan": 0.0,
         "amount_cents": 0,
         "period": "daily",
-        "summary": "Daily speaking, dictation, word cards and AI chat.",
-        "limits": {"ai": 40, "stt": 40, "tts": 80, "audio_ai": 5, "max_clip_secs": 120},
+        "summary": "Daily starter allowance, or add your own API key for unlimited practice.",
+        "limits": {"ai": 8, "stt": 8, "tts": 15, "audio_ai": 1, "max_clip_secs": 90},
     },
     "guest": {
         "id": "guest",
@@ -46,8 +46,8 @@ PLANS: dict[str, dict] = {
         "price_yuan": 0.0,
         "amount_cents": 0,
         "period": "daily",
-        "summary": "Instant trial without signing up. Save an account anytime to keep progress.",
-        "limits": {"ai": 15, "stt": 15, "tts": 40, "audio_ai": 2, "max_clip_secs": 90},
+        "summary": "Quick trial without signing up. Save an account anytime to keep progress.",
+        "limits": {"ai": 4, "stt": 4, "tts": 8, "audio_ai": 0, "max_clip_secs": 60},
     },
     "pro_monthly": {
         "id": "pro_monthly",
@@ -511,7 +511,7 @@ def quota_snapshot(user_id: str) -> dict:
 def check_quota(user_id: str, metric: str) -> dict:
     """Verify global safety cap and per-user daily allowance before spending upstream API tokens."""
     today = bj_today()
-    global_cap_yuan = float(os.environ.get("ECHO_GLOBAL_DAILY_YUAN_CAP") or 25.0)
+    global_cap_yuan = float(os.environ.get("ECHO_GLOBAL_DAILY_YUAN_CAP") or 1.5)
     with _LOCK:
         con = _con()
         if global_cap_yuan > 0:
@@ -520,7 +520,10 @@ def check_quota(user_id: str, metric: str) -> dict:
                 (today,),
             ).fetchone()[0]
             if global_micros >= int(global_cap_yuan * MICROS_PER_YUAN):
-                raise AppError(503, "Echo has reached its daily cloud service budget. Please try again tomorrow.")
+                raise AppError(
+                    503,
+                    "Echo has reached today's shared free budget. Add your own DeepSeek / Bailian API key in Settings to keep practising for free, or try again tomorrow.",
+                )
         row = con.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
         if not row:
             raise AppError(401, "Please sign in.")
@@ -533,12 +536,17 @@ def check_quota(user_id: str, metric: str) -> dict:
                 (user_id, today, metric),
             ).fetchone()[0]
         )
-        if limit > 0 and used >= limit:
+        if limit >= 0 and used >= limit:
             label = {"ai": "AI replies", "stt": "speech checks", "tts": "voice generations", "audio_ai": "AI pronunciation reviews"}.get(metric, "requests")
+            if limit == 0:
+                raise AppError(
+                    402,
+                    f"{label.capitalize()} are not included in Guest mode. Create a free account or add your own API key in Settings.",
+                )
             hint = (
-                "Create a free account or upgrade to Echo Pro to continue."
+                "Create a free account or add your own API key in Settings to continue."
                 if row["is_guest"]
-                else "Upgrade to Echo Pro or add Practice Credits in Settings to continue."
+                else "Add your own API key in Settings for unlimited free practice, or upgrade to Echo Pro."
             )
             raise AppError(402, f"You have used today's allowance ({used}/{limit} {label}). {hint}")
         return {"tier": tier, "used": used, "limit": limit, "max_clip_secs": limits["max_clip_secs"]}

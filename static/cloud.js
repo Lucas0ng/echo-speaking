@@ -188,7 +188,7 @@ function renderAuthGate() {
     h('div', { class: 'auth-divider' }, h('span', { text: 'or' })),
     h('div', { class: 'auth-guest' },
       h('button', { class: 'btn auth-submit', type: 'button', disabled: CLOUD.busy, onclick: startGuest }, 'Try right away as Guest'),
-      h('p', { class: 'hint', text: 'No email needed for your first session (15 AI replies & 15 speech checks today). Save an account anytime in Settings without losing progress.' })));
+      h('p', { class: 'hint', text: 'No email needed for your first try (4 AI replies & 4 speech checks today). Save an account anytime in Settings, or add your own API key for unlimited use.' })));
 
   gate.replaceChildren(card);
 }
@@ -478,14 +478,14 @@ async function renderCloudSettings(root, status) {
               const res = await post('/api/auth/upgrade-guest', { email: em.value.trim(), password: pw.value, display_name: nm.value.trim() });
               CLOUD.user = res.user; CLOUD.quota = res.quota;
               if (STATUS.auth) { STATUS.auth.user = res.user; STATUS.auth.quota = res.quota; }
-              CLOUD.upgradeMsg = 'Account saved. Your free daily allowance is now upgraded to 40 AI replies and 40 speech checks.';
+              CLOUD.upgradeMsg = 'Account saved. Your free daily allowance is now upgraded to 8 AI replies and 8 speech checks (or add your own API key below for unlimited use).';
               renderAccountChip(); renderSettings();
             } catch (err) {
               CLOUD.upgradeErr = err.message; renderSettings();
             }
           },
         },
-          h('p', { class: 'small', text: 'Save your recordings and progress with an email and password (also increases your free daily allowance from 15 to 40).' }),
+          h('p', { class: 'small', text: 'Save your recordings and progress across devices with an email and password (also doubles your free daily allowance from 4 to 8).' }),
           h('div', { class: 'form-grid' }, em, pw, nm),
           h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'submit' }, 'Save account')),
           CLOUD.upgradeMsg ? h('p', { class: 'small', style: 'color:var(--good)', text: CLOUD.upgradeMsg }) : null,
