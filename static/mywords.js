@@ -128,10 +128,12 @@ function rwNextNew() {
   RW.lemma = next; RW.cardView = null; rwRerender();
 }
 const rwSame = (a, b, lemma) => { const x = wordKey(a), y = wordKey(b); return !!x && (x === y || x === lemma || (x.startsWith(lemma.slice(0, Math.max(3, lemma.length - 2))) && Math.abs(x.length - lemma.length) <= 3)); };
+const escRe = s => String(s || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 function rwQuestion() {
   const v = S.words[RW.lemma], c = RW.card || {}, w = c.word || v.w || RW.lemma;
   const ex = (c.examples || []).map(e => e.text || e).concat(v.ctx ? [v.ctx] : []);
-  const gapSrc = ex.find(t => new RegExp('\\b' + RW.lemma.slice(0, Math.max(3, RW.lemma.length - 2)), 'i').test(t));
+  const stemRe = escRe(RW.lemma.slice(0, Math.max(3, RW.lemma.length - 2)));
+  const gapSrc = ex.find(t => new RegExp('\\b' + stemRe, 'i').test(t));
   let kind = RW.kind;
   if (kind === 'gap' && !gapSrc) kind = 'meaning';
   const input = h('input', { type: 'text', class: 'grow', placeholder: 'Type the word', value: RW.answer, autocapitalize: 'off', autocomplete: 'off', spellcheck: 'false', oninput: e => { RW.answer = e.target.value; } });
@@ -145,8 +147,8 @@ function rwQuestion() {
     return h('div', {}, h('p', { class: 'rw-prompt' }, 'Use ', h('b', { text: w }), ' in your own sentence.'), h('p', { class: 'muted', text: c.meaning || '' }),
       useBox(RW.st, w, c.meaning, rwRerender, 'rw-use', ok => { if (!RW.result) { RW.result = { ok }; RW.done++; if (ok) RW.right++; gradeWord(RW.lemma, ok, 'use'); } }));
   }
-  const prompt = kind === 'meaning' ? [h('p', { class: 'rw-label', text: 'Which word means this?' }), h('p', { class: 'rw-prompt', text: c.meaning || '' }), c.picture ? h('p', { class: 'muted', text: c.picture.replace(new RegExp(RW.lemma.slice(0, Math.max(3, RW.lemma.length - 2)) + '\\w*', 'ig'), '_____') }) : null]
-    : kind === 'gap' ? [h('p', { class: 'rw-label', text: 'Fill the gap' }), h('p', { class: 'rw-prompt', text: gapSrc.replace(new RegExp('\\b' + RW.lemma.slice(0, Math.max(3, RW.lemma.length - 2)) + '[\\w\']*', 'i'), '_____') })]
+  const prompt = kind === 'meaning' ? [h('p', { class: 'rw-label', text: 'Which word means this?' }), h('p', { class: 'rw-prompt', text: c.meaning || '' }), c.picture ? h('p', { class: 'muted', text: c.picture.replace(new RegExp(stemRe + '\\w*', 'ig'), '_____') }) : null]
+    : kind === 'gap' ? [h('p', { class: 'rw-label', text: 'Fill the gap' }), h('p', { class: 'rw-prompt', text: gapSrc.replace(new RegExp('\\b' + stemRe + '[\\w\']*', 'i'), '_____') })]
       : [h('p', { class: 'rw-label', text: 'Listen and spell it' }), h('div', { class: 'row' }, ...playBtns(w))];
   return h('div', {}, ...prompt, h('div', { class: 'row' }, input, h('button', { class: 'btn primary', disabled: !!RW.result, onclick: check }, 'Check')));
 }
@@ -214,7 +216,8 @@ const lookupReady = () => true;
 const MW = { filter: 'all', story: null, busy: false, err: '', answers: {} };
 function weekWords() { const since = Date.now() - 7 * DAY_MS; return Object.entries(S.words).filter(([, v]) => (v.learned || v.t) >= since && v.src !== 'knew'); }
 async function makeStory() {
-  const ws = weekWords().map(([k, v]) => v.w || k).slice(0, 12);
+  const picked = weekWords().slice(0, 12);
+  const ws = picked.map(([k, v]) => v.w || k);
   if (ws.length < 2) { MW.err = 'Learn a few words this week first.'; renderMyWords(); return; }
   MW.busy = true; MW.err = ''; MW.answers = {}; renderMyWords();
   try {
@@ -222,7 +225,7 @@ async function makeStory() {
     MW.story = await aiText('Write a short story (120 to 180 words) for an adult learner at CEFR ' + lvl + ' listening level. Use all of these words naturally, each at least once: '
       + ws.join(', ') + '. Everyday life, past tense, simple clear sentences, a small surprise at the end. Then write 4 questions that check understanding of the story '
       + 'and of the words. JSON: {"title": "...", "story": "...", "questions": [{"q": "...", "options": ["three short answers"], "answer": 0}]}', { think: false });
-    for (const w of ws) noteEncounter(wordKey(w), 'story');
+    for (const [k] of picked) noteEncounter(k, 'story');
   } catch (e) { MW.err = e.message; }
   MW.busy = false; renderMyWords();
 }
@@ -267,7 +270,7 @@ function renderMyWords() {
 const WR = { busy: false, text: '', err: '' };
 function weekStats() {
   const since = Date.now() - 7 * DAY_MS;
-  const W = Object.values(S.words);
+  const W = Object.values(S.words).filter(v => v.src !== 'knew');
   const answers = W.flatMap(v => (v.hist || []).filter(x => x[0] >= since));
   const dts = (S.dict?.sessions || []).filter(s => s.t >= since);
   const tags = {}; for (const s of dts) for (const [k, n] of Object.entries(s.tags || {})) tags[k] = (tags[k] || 0) + n;

@@ -932,6 +932,7 @@ audio.native { width: 100%; height: 40px; }
 .st-level { padding-left: 0; }
 .st-self select { max-width: 100%; }
 .today-plan { gap: 4px; }
+.today-plan > .row > h3.grow { flex: 1 0 auto; max-width: 100%; }
 .tp-step { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-top: 1px solid var(--line); }
 .tp-n { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 600; background: var(--surface-2); }
 .tp-step.done .tp-n { background: var(--good-soft); color: var(--good); }

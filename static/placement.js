@@ -92,6 +92,37 @@ try {
   }
 } catch {}
 
+function viewSavedPlacement() {
+  const saved = S.rb?.place;
+  if (!saved || !Array.isArray(saved.levels) || !saved.levels.length) return;
+  PL.run += 1;
+  PL.on = true;
+  PL.root = (typeof $ === 'function' ? $('#view-today') : null) || PL.root;
+  PL.error = '';
+  PL.levels = (PLACEMENT?.levels || []).map((lv, k) => ({
+    id: Number.isFinite(+lv?.id) ? +lv.id : k + 1,
+    name: String(lv?.name || ('Level ' + (k + 1))),
+    can: String(lv?.can || ''),
+    items: (Array.isArray(lv?.items) ? lv.items : []).map(it => ({
+      cue: String(it?.cue ?? ''),
+      en: String(it?.en ?? ''),
+    })),
+  }));
+  const meta = saved.levels.map((row, k) => {
+    const lv = PL.levels.find(x => x.id === row.id) || PL.levels[k];
+    return {
+      id: row.id,
+      name: lv?.name || ('Level ' + row.id),
+      can: lv?.can || '',
+      total: Array.isArray(row.items) ? row.items.length : (lv?.items?.length || 0),
+    };
+  });
+  PL.result = { start: saved.start, levels: saved.levels, meta, date: saved.date || '' };
+  PL.phase = 'result';
+  plPaint();
+  try { window.scrollTo({ top: 0 }); } catch {}
+}
+
 function plHome() {
   PL.on = false;
   PL.owner = '';
@@ -386,7 +417,7 @@ function plResultView() {
   return h('div', { class: 'rbpl-result' },
     h('header', { class: 'lesson-head' },
       h('h2', { class: 'lesson-title', text: 'Speaking check result' }),
-      h('p', { class: 'intro', text: 'This check only tests one thing: answering right away in English. It does not count toward the countdown.' })),
+      h('p', { class: 'intro', text: (res.date ? 'Taken on ' + res.date + ' · ' : '') + 'This check only tests one thing: answering right away in English. It does not count toward the countdown.' })),
     h('p', { class: 'rbpl-conclusion', text: plConclusion() }),
     h('div', { class: 'rbpl-table-wrap' },
       h('table', { class: 'rbpl-table' },
@@ -405,8 +436,10 @@ function plResultView() {
             h('td', { class: 'rbpl-num', text: row.fluent + '/' + meta.total }),
             h('td', { class: 'rbpl-num', text: plOnset(row.onset) }));
         })))),
-    h('div', { class: 'rbpl-levels' }, res.levels.map((row, k) => plLevelDetail(row, res.meta[k], PL.levels[k]))),
-    h('div', { class: 'row' }, h('button', { class: 'btn primary', onclick: () => plHome() }, 'Back to today')));
+    h('div', { class: 'rbpl-levels' }, res.levels.map((row, k) => plLevelDetail(row, res.meta[k], PL.levels.find(x => x.id === row.id) || PL.levels[k] || { items: [] }))),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn primary', onclick: () => plHome() }, 'Back to today'),
+      res.date ? h('button', { class: 'btn ghost', onclick: () => startPlacement() }, 'Redo speaking check') : null));
 }
 
 function renderPlacement(root) {

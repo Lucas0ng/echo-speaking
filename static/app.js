@@ -85,13 +85,28 @@ const LEARNER = "The learner is an adult whose first language is Chinese, practi
 const S = { days: {}, lessons: {}, srs: {}, cards: {}, errs: {}, pron: { tests: [], drills: {} }, shadow: {}, repairs: [], chatTasks: [], rb: { n: 0, unit: 0, log: [], cur: null }, words: {}, wmeta: {}, profile: null, dict: null, redo: [], prefs: { cur: 1, voice: '', ttsRate: 0.95, autoSpeak: true, level: 'normal', rate: 1, blind: false } };
 let LESSONS = [], N = 0, STATUS = {}, CFG = null, LESSON_ERR = '';
 /* Nothing is saved until the stored progress has loaded: saving the empty starting state would wipe it. */
-let saveT, stateLoaded = false, saveWarned = false;
+let saveT, stateLoaded = false, saveWarned = false, saveDirty = false;
 function save() {
   if (!stateLoaded) return;
+  saveDirty = true;
   clearTimeout(saveT);
-  saveT = setTimeout(() => post('/api/state', S).then(() => { saveWarned = false; })
-    .catch(e => { if (!saveWarned) { saveWarned = true; alertBox('Your progress was not saved: ' + e.message); } }), 400);
+  saveT = setTimeout(() => {
+    saveDirty = false;
+    post('/api/state', S).then(() => { saveWarned = false; })
+      .catch(e => { saveDirty = true; if (!saveWarned) { saveWarned = true; alertBox('Your progress was not saved: ' + e.message); } });
+  }, 400);
 }
+function flushSave() {
+  if (!stateLoaded || !saveDirty) return;
+  clearTimeout(saveT);
+  saveDirty = false;
+  try {
+    const body = JSON.stringify(S);
+    fetch('/api/state', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, keepalive: body.length < 60000 });
+  } catch {}
+}
+window.addEventListener('pagehide', flushSave);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
 function day(d = today()) { return S.days[d] || (S.days[d] = {}); }
 function lessonRec(n) { return S.lessons[n] || (S.lessons[n] = {}); }
 function markDay(flag) { const d = day(); if (flag === 'ch') d.ch = (d.ch || 0) + 1; else d[flag] = true; save(); renderHeader(); }
@@ -234,12 +249,14 @@ let segTok = 0, mine = null;
 function pauseAll(except) {
   for (const a of [...AUDS.values(), ...$$('audio')]) if (a !== except) a.pause();
   if (mine && mine !== except) mine.pause();
+  if (typeof stopDtAudio === 'function') stopDtAudio(except);
   stopSay(); // also invalidates an in-flight /api/tts request and clears the button highlight
 }
 document.addEventListener('play', e => {
   segTok++;
   for (const a of [...AUDS.values(), ...$$('audio')]) if (a !== e.target) a.pause();
-  if (mine) mine.pause();
+  if (mine && mine !== e.target) mine.pause();
+  if (typeof stopDtAudio === 'function') stopDtAudio(e.target);
   if (sayAudio !== e.target) stopSay(); // another sound started: invalidate a TTS request that is still in flight
   try { speechSynthesis.cancel(); } catch {}
 }, true);
@@ -313,6 +330,14 @@ const Rec = {
       }, 50);
     } catch { /* no Web Audio: the cap still stops it */ }
   },
+  /* Safety cap so forgetting to click Stop never records indefinitely. */
+  safetyCap(secs = 180) {
+    const mr = this.mr; if (!mr) return;
+    const t = setTimeout(() => {
+      if (this.mr === mr) { this.stop(); alertBox('Recording stopped at ' + Math.round(secs / 60) + ' minutes.'); }
+    }, secs * 1000);
+    this.done?.finally?.(() => clearTimeout(t));
+  },
   isOn(owner) { return !!this.mr && (owner == null || this.owner === owner); },
 };
 
@@ -334,8 +359,11 @@ const METRICS = [
 // Curves use free monologues only; rounds 2–3 of a 4/3/2 set repeat round 1, so they would inflate the trend.
 // The warm-up retells a talk from before, so it is left out too.
 const inCurve = r => r.metrics?.reliable && CURVE_KINDS.includes(r.kind) && !(r.kind === 'r432' && r.meta?.round !== 1) && !r.meta?.warmup;
-function metricsView(m, base) {
+function metricsView(m, base, hasText = false) {
   if (!m) return null;
+  if (hasText && !m.words && !m.span && !m.garbled) {
+    return h('p', { class: 'hint', text: 'Recognised with cloud speech-to-text (no word timings, so speed and pauses are not counted).' });
+  }
   return h('div', { class: 'metrics' },
     h('div', { class: 'metric-row' }, METRICS.map(x => {
       const v = m[x.k] || 0, d = base ? v - (base[x.k] || 0) : 0, shown = Math.abs(d) >= 0.5 * 10 ** -x.digits;
@@ -754,7 +782,24 @@ window.addEventListener('hashchange', () => { const t = location.hash.slice(1); 
 function alertBox(msg) { const n = h('div', { class: 'notice', style: 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.18)' }, msg); document.body.append(n); setTimeout(() => n.remove(), 5000); }
 
 /* ================= TODAY ================= */
-function promptText(L) { const t = L.t; if (L.p === 2) return 'Describe ' + t.charAt(0).toLowerCase() + t.slice(1) + '.'; if (L.p === 3) return 'Discuss: ' + t + '. What do you think, and why?'; return 'Talk about: ' + t + '.'; }
+function promptText(L) {
+  if (!L?.t) return todayTopic().prompt;
+  const t = L.t;
+  if (L.p === 2) return 'Describe ' + t.charAt(0).toLowerCase() + t.slice(1) + '.';
+  if (L.p === 3) return 'Discuss: ' + t + '. What do you think, and why?';
+  return 'Talk about: ' + t + '.';
+}
+/* Daily rotating topic for AI Chat, 4/3/2 Retell and Talk to Yourself; works even without IELTS audio downloaded. */
+function todayTopic() {
+  const idx = Math.floor(new Date(today() + 'T12:00:00').getTime() / 864e5);
+  if (LESSONS.length) {
+    const L = LESSONS[((idx % LESSONS.length) + LESSONS.length) % LESSONS.length];
+    return { label: L.t, topic: L.t, prompt: promptText(L) };
+  }
+  const list = typeof SOLO_TOPICS !== 'undefined' && SOLO_TOPICS.length ? SOLO_TOPICS : [['Talk about your daily routine.']];
+  const p = list[((idx % list.length) + list.length) % list.length][0];
+  return { label: p.length > 36 ? p.slice(0, 35) + '…' : p, topic: p, prompt: p };
+}
 function needKeyNote(kind) {
   const ok = kind === 'omni' ? STATUS.providers?.omni : STATUS.providers?.[STATUS.text_provider];
   if (ok) return null;
@@ -770,6 +815,7 @@ function micButton(owner, onBlob, labels = ['Speak', 'Stop']) {
   return h('button', { class: 'btn ' + (on ? 'rec' : ''), onclick: async () => {
     if (Rec.isOn(owner)) { Rec.stop(); return; }
     try { await Rec.start(owner); } catch (e) { alertBox(e.message); return; }
+    Rec.safetyCap(180);
     rerenderOwner(owner);
     const blob = await Rec.done; rerenderOwner(owner); if (blob.size > 800) onBlob(blob);
   } }, on ? [h('span', { class: 'rec-dot', style: 'background:#fff' }), labels[1]] : [ic('mic'), labels[0]]);
@@ -872,7 +918,7 @@ function minePaste() {
     h('p', { class: 'hint', text: 'It is saved as a .txt file in ' + (myOwnFolder() ? 'the folder “' + myOwnFolder() + '”' : 'your materials') + ', split into sentences and read aloud for shadowing and dictation.' }),
     h('div', { class: 'row' },
       h('button', { class: 'btn primary', onclick: async () => {
-        try { const j = await post('/api/materials/text', { text: p.text, title: p.title, folder: MY.folder || '' }); MY.items = j.items; MY.folders = j.folders; MY.paste = null; MY.open = j.added[0]; renderMine(); }
+        try { const j = await post('/api/materials/text', { text: p.text, title: p.title, folder: myOwnFolder() }); MY.items = j.items; MY.folders = j.folders; MY.paste = null; MY.open = j.added[0]; renderMine(); }
         catch (e) { alertBox(e.message); }
       } }, 'Save and practise'),
       h('button', { class: 'btn ghost', onclick: () => { MY.paste = null; renderMine(); } }, 'Cancel')));
@@ -1298,7 +1344,7 @@ function renderErrors() {
       const next = Math.min(...active.map(e => e.due).filter(v => v != null));
       text = 'Nothing to practise now. Next check: ' + errWhen(next);
     } else if (!Object.keys(S.errs).length) {
-      text = 'Nothing here yet. In a lesson, tap Get feedback after Speaking, or tap End and review in AI Chat. The AI adds the 1 to 3 mistakes that hurt understanding most.';
+      text = 'Nothing here yet. Get feedback at the end of AI Chat, 4/3/2 Retell or Talk to Yourself. The AI adds the 1 to 3 mistakes that hurt understanding most.';
     } else text = 'Nothing to practise now.';
     return h('div', { class: 'next-cta', style: 'background:var(--sunk);color:var(--muted)' }, h('span', { text }));
   };
@@ -1738,10 +1784,10 @@ let chatHelpBusy = false;
 function renderChat() {
   const root = $('#view-chat'); if (root.hidden) return;
   const frag = [h('h2', { class: 'page-title', text: 'AI Chat' })];
-  const topicN = CHAT.scen === 'topic' ? CHAT.lesson : S.prefs.cur;
   const fix = S.prefs.chatFix || 'end';
   const fixLabel = v => (v === 'end' ? 'No interruptions' : 'Fix one line each turn');
-  const sceneChip = (k, v) => h('button', { class: 'chip', 'aria-pressed': String(CHAT.scen === k), onclick: () => { if (CHAT.scen === k) return; CHAT.scen = k; if (k === 'topic') CHAT.lesson = S.prefs.cur; resetChat(); renderChat(); } }, k === 'topic' ? 'Topic of the day: ' + (LESSONS[topicN - 1]?.t || '') : v.label);
+  const tt = todayTopic();
+  const sceneChip = (k, v) => h('button', { class: 'chip', 'aria-pressed': String(CHAT.scen === k), onclick: () => { if (CHAT.scen === k) return; CHAT.scen = k; resetChat(); renderChat(); } }, k === 'topic' ? 'Topic of the day: ' + tt.label : v.label);
   const sceneGroup = (label, list) => h('div', { class: 'chips' }, h('span', { class: 'chat-group', text: label }), list.map(([k, v]) => sceneChip(k, v)));
   const tools = h('div', { class: 'chat-tools' },
     sceneGroup('Study and work', Object.entries(SCEN).filter(([, v]) => !v.daily)),
@@ -1879,14 +1925,14 @@ async function retellReview() {
 function resetRetell() { if (Rec.isOn('rt')) Rec.stop(); RT.rounds.forEach(r => r?.url && URL.revokeObjectURL(r.url)); RT.rounds = []; RT.set = null; RT.review = null; }
 function renderRetell() {
   const root = $('#view-retell'); if (root.hidden) return;
-  if (!RT.topic && N) RT.topic = promptText(LESSONS[S.prefs.cur - 1]);
+  if (!RT.topic) RT.topic = todayTopic().prompt;
   const limits = PLANS[RT.plan], k = RT.rounds.length, recOn = Rec.isOn('rt'), started = k > 0 || recOn;
   const frag = [h('h2', { class: 'page-title', text: '4/3/2 Retell' }),
     h('p', { class: 'intro', text: 'Tell the same thing three times, with less time each round. It stops by itself when time is up. Do not memorise: just say the same ideas each time. Rounds 2 and 3 repeat round 1, so only round 1 counts in the Progress curves.' })];
   const ta = h('textarea', { style: 'min-height:64px', disabled: started, placeholder: 'What do you want to talk about?' }); ta.value = RT.topic; ta.oninput = () => { RT.topic = ta.value; };
   frag.push(h('div', { class: 'card' }, h('h3', { class: 'sub-h', text: 'Your topic' }), ta,
     started ? null : h('div', { class: 'row' },
-      h('button', { class: 'btn ghost', onclick: () => { RT.topic = promptText(LESSONS[S.prefs.cur - 1]); RT.line = 'daily'; renderRetell(); } }, 'Use today\'s topic'),
+      h('button', { class: 'btn ghost', onclick: () => { RT.topic = todayTopic().prompt; RT.line = 'daily'; renderRetell(); } }, 'Use today\'s topic'),
       h('button', { class: 'btn ghost', onclick: () => { RT.topic = BASELINES[1].en; RT.line = 'academic'; renderRetell(); } }, 'My research'),
       h('span', { class: 'grow' }),
       seg(['daily', 'academic'], RT.line, v => { RT.line = v; }, v => (v === 'daily' ? 'Daily' : 'Academic')),
@@ -1976,7 +2022,7 @@ function renderSolo() {
   if (mode === 'nonstop') {
     tools.append(
       h('button', { class: 'btn ghost', disabled: on, onclick: () => soloSetTopic(soloPick(SOLO_TOPICS, topic[0])) }, 'Another topic'),
-      h('button', { class: 'btn ghost', disabled: on || !N, onclick: () => { if (N) soloSetTopic([promptText(LESSONS[S.prefs.cur - 1])]); } }, 'Use today\'s topic'));
+      h('button', { class: 'btn ghost', disabled: on, onclick: () => { soloSetTopic([todayTopic().prompt]); } }, 'Use today\'s topic'));
   } else if (mode === 'picture') {
     tools.append(
       h('button', { class: 'btn ghost', disabled: on, onclick: () => file.click() }, SO.photo ? 'Change photo' : 'Choose a photo'),
@@ -2180,7 +2226,7 @@ async function renderProgress() {
       h('div', { class: 'row' }, h('b', { text: KIND_ZH[r.kind] || r.kind }), h('span', { class: 'tag', text: r.line === 'academic' ? 'Academic' : 'Daily' }),
         h('span', { class: 'hint grow', text: r.date + ' ' + z2(d.getHours()) + ':' + z2(d.getMinutes()) + ' · ' + Math.round(r.duration) + ' s' + (m?.reliable ? ' · ' + Math.round(m.wpm) + ' wpm' : '') })),
       recTopic(r) ? h('p', { class: 'small muted', text: recTopic(r) }) : null,
-      h('details', {}, h('summary', { text: 'Listen and read' }), h('audio', { controls: true, preload: 'none', src: recAudio(r.id) }), h('p', { class: 'small' }, r.text ? wordify(r.text, { mine: true, src: KIND_ZH[r.kind] || '' }) : '(No words recognised)'), metricsView(m)));
+      h('details', {}, h('summary', { text: 'Listen and read' }), h('audio', { controls: true, preload: 'none', src: recAudio(r.id) }), h('p', { class: 'small' }, r.text ? wordify(r.text, { mine: true, src: KIND_ZH[r.kind] || '' }) : '(No words recognised)'), metricsView(m, null, !!r.text)));
   }));
   if (!all.length) list.append(h('p', { class: 'hint', text: 'No recordings yet. Recordings from Speaking, 4/3/2 Retell, Baseline and AI Chat are saved here.' }));
   frag.push(h('div', { class: 'section' }, h('div', { class: 'row' }, h('h2', { class: 'grow', text: 'Recordings · ' + all.length }),
@@ -2191,8 +2237,12 @@ async function renderProgress() {
   const heat = h('div', { class: 'heat', role: 'img', 'aria-label': 'Last ' + weeks + ' weeks' });
   for (let i = 0; i < weeks * 7; i++) { const d = new Date(start); d.setDate(start.getDate() + i); const k = ymd(d); heat.append(h('i', { class: d > end ? 'future' : 'l' + level(k), title: k })); }
   const srsN = Object.keys(S.srs).length, mature = Object.values(S.srs).filter(v => v.ivl >= 21).length;
+  const rbDone = Math.max(0, Number(S.rb?.n) || 0);
+  const lessonStat = COURSE
+    ? 'finished ' + rbDone + ' speaking ' + (rbDone === 1 ? 'lesson' : 'lessons') + ' (' + rbLeft() + ' to go)'
+    : 'finished ' + lessonsDone() + ' / ' + N + ' lessons';
   frag.push(h('div', { class: 'section' }, h('h2', { text: 'Practice habit' }),
-    h('p', { class: 'hint', text: 'The calendar only reminds you to come every day. It does not show progress. You have practised on ' + Object.keys(S.days).filter(active).length + ' days and finished ' + lessonsDone() + ' / ' + N + ' lessons. You have ' + srsN + ' phrases, and ' + mature + ' of them are now reviewed less than once every 3 weeks.' }),
+    h('p', { class: 'hint', text: 'The calendar only reminds you to come every day. It does not show progress. You have practised on ' + Object.keys(S.days).filter(active).length + ' days and ' + lessonStat + '. You have ' + srsN + ' phrases, and ' + mature + ' of them are now reviewed less than once every 3 weeks.' }),
     h('div', { class: 'heat-wrap' }, heat)));
   const y = window.scrollY; root.replaceChildren(...frag); window.scrollTo(0, y);
 }

@@ -23,6 +23,7 @@ function recButton(owner, rerender, onBlob, labels = ['Say it', 'Stop']) {
   return h('button', { class: 'btn ' + (on ? 'rec' : ''), onclick: async () => {
     if (Rec.isOn(owner)) { Rec.stop(); return; }
     try { await Rec.start(owner); } catch (e) { alertBox(e.message); return; }
+    Rec.safetyCap(180);
     rerender();
     const blob = await Rec.done; rerender(); if (blob.size > 800) onBlob(blob);
   } }, on ? [h('span', { class: 'rec-dot', style: 'background:#fff' }), labels[1]] : [ic('mic'), labels[0]]);
@@ -131,7 +132,7 @@ function lookupCardView(q, opts = {}) {
 
 /* ---------- Look Up page ---------- */
 const LU = { q: '', view: null };
-function openLookUp(q) { LU.q = String(q || '').trim(); LU.view = null; setTab('lookup'); }
+function openLookUp(q) { LU.q = String(q || '').trim(); LU.view = null; setTab('lookup'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
 function luHist() { return (S.wmeta.look ||= []); }
 function renderLookUp() {
   const root = $('#view-lookup');

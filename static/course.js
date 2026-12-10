@@ -369,7 +369,7 @@ function rbCountdownView() {
 
 function rbUnitHead(unit) {
   const stage = (COURSE?.stages || []).find(s => String(s.id) === String(unit.stage));
-  return h('header', { class: 'lesson-head' },
+  return h('header', { class: 'lesson-head', id: 'rbLessonAnchor' },
     h('div', { class: 'lesson-nav' },
       h('span', { class: 'mono', text: 'Lesson ' + (rbNorm().n + 1) + ' · ' + (unit.id || '') }),
       stage ? h('span', { class: 'tag', text: stage.name + ' · ' + stage.can }) : null),
@@ -451,7 +451,8 @@ function patMigrate() {
 const patLine = v => (v.pat && v.frame ? h('div', { class: 'small muted', text: 'Pattern: ' + v.frame }) : null);
 
 function rbCardCue(card) {
-  if (card.cue) return card.cue;
+  const existing = typeof cueOf === 'function' ? cueOf(card) : (card.cue || '');
+  if (existing) return existing;
   if (!card.en) return '…';
   if (!RB_CUE_BUSY.has(card.en)) {
     RB_CUE_BUSY.add(card.en);
@@ -473,14 +474,33 @@ function rbRecallPanel() {
   const it = RB.cards[RB.idx];
   const card = it.card;
   const r = RB.result;
+  const isWord = !!card.cloze;
+  const newSay = !isWord && typeof isSentenceCard === 'function' && isSentenceCard(card) && !!cueOf(card);
+  const stepHint = isWord ? 'Read the sentence with the gap, then say the whole sentence'
+    : newSay && card.nf ? 'The cue uses a verb. Say it with a noun phrase instead'
+      : newSay ? 'Use the phrase in a sentence of your own'
+        : card.tpl ? 'Read the cue and say the whole sentence with this pattern'
+          : 'Read the cue, then say the whole sentence';
   const kids = [
-    rbStepHead('Recall ' + (RB.idx + 1) + ' / ' + RB.cards.length, 'Read the cue, then say the whole sentence'),
-    patLine(card),
-    h('p', { class: 'rb-cue', text: rbCardCue(card) }),
+    rbStepHead('Recall ' + (RB.idx + 1) + ' / ' + RB.cards.length, stepHint),
+    isWord ? h('p', { class: 'rb-cue', text: clozeOf(card.en, card.cloze) })
+      : card.tpl ? h('div', null, h('p', { class: 'rb-cue', text: rbCardCue(card) }), h('div', { class: 'tpl-frame' }, 'Use this pattern: ', tplFrame(card.tpl)))
+        : newSay ? h('div', null, card.nf ? h('div', { class: 'row' }, nounTag(card.nf.line)) : null, h('p', { class: 'rb-cue', text: rbCardCue(card) }))
+          : h('div', null, patLine(card), h('p', { class: 'rb-cue', text: rbCardCue(card) })),
   ];
+  if (isWord && cueOf(card)) kids.push(h('p', { class: 'hint', text: cueOf(card) }));
   if (r) {
-    kids.push(...rbEn(card.en));
-    kids.push(diffView(card.en, r.text, r.words));
+    if (r.verdict) {
+      kids.push(h('p', { class: 'hint' }, 'You said: ', markChunkHeard(r.text, card.en)));
+      kids.push(h('div', { class: 'row' },
+        h('span', { class: 'tag ' + (r.verdict.ok ? 'good' : 'lamp'), text: r.verdict.ok ? 'Good use' : 'Can be better' }),
+        r.verdict.note ? h('span', { class: 'hint', text: r.verdict.note }) : null));
+      if (r.verdict.better) kids.push(h('p', { class: 'hint' }, 'Better: ', h('b', { text: r.verdict.better })));
+      kids.push(...rbEn(card.en));
+    } else {
+      kids.push(...rbEn(card.en));
+      kids.push(diffView(card.en, r.text, r.words));
+    }
     kids.push(h('div', { class: 'row' },
       h('span', { class: 'tag ' + (r.grade >= 2 ? 'good' : 'lamp'), text: RB_GRADE[r.grade] }),
       h('span', { class: 'hint', text: 'Started after ' + (Number.isFinite(+r.onset) ? (+r.onset).toFixed(1) + ' s' : '—') })));
@@ -496,13 +516,28 @@ function rbRecallPanel() {
 }
 
 async function rbRecallSay(blob, id, card) {
-  const j = await rbStt(blob, card.en, { unit: rbNorm().unit, seg: 'recall', card: id });
+  const newSay = !card.cloze && typeof isSentenceCard === 'function' && isSentenceCard(card) && !!cueOf(card);
+  const j = await rbStt(blob, newSay ? '' : card.en, { unit: rbNorm().unit, seg: 'recall', card: id });
   if (!j.text) { alertBox('I could not hear you. Please try again.'); renderCourse(); return; }
-  const a = align(card.en, j.text || '', j.words);
-  const s = a.score / 100; // align 给的是百分数
-  const fast = Number.isFinite(+j.onset) && +j.onset <= RB_FAST_ONSET;
-  const grade = s >= 0.9 && fast ? 3 : s >= 0.75 ? 2 : s >= 0.5 ? 1 : 0;
-  RB.result = { text: j.text || '', words: j.words, grade, onset: j.onset, align: a };
+  let grade;
+  if (newSay) {
+    const used = chunkUsed(card.en, j.text);
+    let verdict = { ok: false, note: '', better: '' };
+    if (used) {
+      RB.busy = true; RB.busyLabel = 'Checking…'; renderCourse();
+      try { verdict = await chunkJudge(card, j.text); }
+      catch { verdict = { ok: true, note: '', better: '' }; }
+      finally { RB.busy = false; RB.busyLabel = ''; }
+    }
+    grade = chunkGrade(used, verdict, j.onset, false).g;
+    RB.result = { text: j.text || '', words: j.words, grade, onset: j.onset, verdict };
+  } else {
+    const a = align(card.en, j.text || '', j.words);
+    const s = a.score / 100; // align 给的是百分数
+    const fast = Number.isFinite(+j.onset) && +j.onset <= RB_FAST_ONSET;
+    grade = s >= 0.9 && fast ? 3 : s >= 0.75 ? 2 : s >= 0.5 ? 1 : 0;
+    RB.result = { text: j.text || '', words: j.words, grade, onset: j.onset, align: a };
+  }
   if (S.srs[id]) {
     S.srs[id] = schedule(S.srs[id], grade);
     save();
@@ -829,6 +864,7 @@ async function rbUseRetry(blob, unit) {
   s.ok = a.score / 100 >= 0.8;
   if (s.ok || s.tries >= 2) {
     s.resolved = true;
+    (S.repairs ||= []).push({ t: Date.now(), fixed: !!s.ok, src: 'course' });
     addChunk(s.fix, s.hint, 'Rebirth fix');
     if (s.ok) say(s.fix);
   }
@@ -1023,7 +1059,7 @@ function renderCourse() {
     return;
   }
   if (rbNorm().unit >= units.length) {
-    frag.push(h('header', { class: 'lesson-head' },
+    frag.push(h('header', { class: 'lesson-head', id: 'rbLessonAnchor' },
       h('h2', { class: 'lesson-title', text: 'New lessons are coming' }),
       h('p', { class: 'intro', text: 'The next lesson is not ready yet. Today you can review old sentences. This does not count toward the countdown.' })));
     frag.push(rbCountdownView());
@@ -1048,7 +1084,9 @@ function renderCourse() {
       h('div', { class: 'row' },
         placed ? null : h('button', { class: 'btn', onclick: () => startPlacement() }, 'Start speaking check'),
         h('button', { class: 'btn primary', onclick: () => { RB.started = true; renderCourse(); } }, resume ? 'Continue (' + resume.name + ')' : 'Start lesson ' + (rbNorm().n + 1))),
-      placed ? h('p', { class: 'rbpl-restart' }, h('button', { class: 'btn ghost', onclick: () => startPlacement() }, 'Redo speaking check')) : null));
+      placed ? h('div', { class: 'row rbpl-restart' },
+        typeof viewSavedPlacement === 'function' ? h('button', { class: 'btn ghost', onclick: () => viewSavedPlacement() }, 'View speaking check result') : null,
+        h('button', { class: 'btn ghost', onclick: () => startPlacement() }, 'Redo speaking check')) : null));
     const y0 = window.scrollY;
     root.replaceChildren(...frag);
     window.scrollTo(0, y0);

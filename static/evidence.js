@@ -70,7 +70,7 @@ function weekSummary(recs) {
   if (errParts.length) lines.push({ k: 'errors', text: 'Mistakes found in your reviews (last week → this week): ' + errParts.join(', ') });
 
   const rp = (S.repairs || []).filter(r => inW(r.t, wk));
-  if (rp.length) lines.push({ k: 'repairs', text: 'Fixed by yourself before the review: ' + rp.filter(r => r.fixed).length + ' of ' + rp.length });
+  if (rp.length) lines.push({ k: 'repairs', text: 'Fixed by yourself: ' + rp.filter(r => r.fixed).length + ' of ' + rp.length });
 
   const used = chunkUses(recs).filter(u => inW(u.rec.t, wk));
   if (used.length) lines.push({ k: 'chunks', text: 'First time used in free speaking: ' + used.map(u => '"' + u.en + '"').join(', ') });
@@ -95,17 +95,18 @@ function milestones(recs) {
   const free = recs.filter(r => FREE_KINDS.includes(r.kind) && r.metrics && !r.metrics.garbled).sort((a, b) => a.t - b.t);
   const mono = free.filter(r => r.kind !== 'chat');
   const first = f => free.find(f) || null;
+  const recWords = r => (r.metrics?.words || 0) || wordsOf(r.text).length;
   const uses = chunkUses(recs);
   const fixed = (S.repairs || []).filter(r => r.fixed);
   return [
-    { id: 'min1', title: 'Speak for 1 full minute without notes', how: 'In Speaking, Talk to Yourself, 4/3/2 Retell or a baseline, one recording of 60 seconds or more and 80 words or more.', rec: mono.find(r => r.duration >= 60 && r.metrics.words >= 80) || null },
+    { id: 'min1', title: 'Speak for 1 full minute without notes', how: 'In Talk to Yourself, 4/3/2 Retell or a baseline, one recording of 60 seconds or more and 80 words or more.', rec: mono.find(r => r.duration >= 60 && r.metrics.words >= 80) || null },
     { id: 'min2', title: 'Speak for 2 full minutes without notes', how: 'One recording of 120 seconds or more and 180 words or more (round 1 of 4/3/2 Retell is the easiest place).', rec: mono.find(r => r.duration >= 120 && r.metrics.words >= 180) || null },
     { id: 'research', title: 'Explain your research to a non-expert in 1 minute', how: 'The academic baseline recording on the Progress page, 100 words or more.', rec: mono.find(r => r.kind === 'baseline' && r.meta?.bid === 'research' && r.metrics.words >= 100) || null },
-    { id: 'chat30', title: 'Say 30 words or more in one AI Chat turn', how: 'One answer in AI Chat of 30 words or more, not just a few words.', rec: first(r => r.kind === 'chat' && r.metrics.words >= 30) },
+    { id: 'chat30', title: 'Say 30 words or more in one AI Chat turn', how: 'One answer in AI Chat of 30 words or more, not just a few words.', rec: first(r => r.kind === 'chat' && recWords(r) >= 30) },
     { id: 'fluent', title: 'Say 100 words or more with at most 2 um / uh per 100 words', how: 'One free-speaking recording of 100 words or more with 2 or fewer fillers per 100 words.', rec: mono.find(r => r.metrics.words >= 100 && r.metrics.fillers_per100 <= 2) || null },
-    { id: 'chunk', title: 'Use a phrase you learned in free speaking', how: 'Say a phrase from Phrases on your own in Speaking, AI Chat or Talk to Yourself, after you learned it.', rec: uses[0]?.rec || null, note: uses[0] ? '"' + uses[0].en + '"' : '' },
+    { id: 'chunk', title: 'Use a phrase you learned in free speaking', how: 'Say a phrase from Phrases on your own in AI Chat, 4/3/2 Retell or Talk to Yourself, after you learned it.', rec: uses[0]?.rec || null, note: uses[0] ? '"' + uses[0].en + '"' : '' },
     { id: 'task', title: 'Reach a goal in AI Chat', how: 'Every AI Chat scene has a goal. The summary at the end says whether you reached it.', rec: null, at: (S.chatTasks || []).find(x => x.done === 'yes')?.t ?? null, note: (S.chatTasks || []).find(x => x.done === 'yes')?.task ? ' (' + (S.chatTasks || []).find(x => x.done === 'yes').task + ')' : '' },
-    { id: 'repair10', title: 'Fix 10 mistakes yourself before the review', how: 'In Speaking, fix one mistake yourself before you see the review. Do it right 10 times.', rec: null, at: fixed.length >= 10 ? fixed[9].t : null },
+    { id: 'repair10', title: 'Fix 10 mistakes yourself', how: 'In a speaking lesson (after a hint) or in AI Chat (when you rephrase so they understand), fix yourself 10 times.', rec: null, at: fixed.length >= 10 ? fixed[9].t : null },
   ];
 }
 
@@ -155,7 +156,7 @@ function evidenceSection(recs) {
   const chunkBlock = h('div', { class: 'ev-block' },
     h('h3', { text: 'Phrases used in free speaking · ' + uses.length }));
   if (!uses.length) {
-    chunkBlock.append(h('p', { class: 'hint', text: 'When you say a phrase from Phrases on your own in Speaking, AI Chat or Talk to Yourself, it is counted here.' }));
+    chunkBlock.append(h('p', { class: 'hint', text: 'When you say a phrase from Phrases on your own in AI Chat, 4/3/2 Retell or Talk to Yourself, it is counted here.' }));
   } else {
     const shown = uses.length > 8 ? uses.slice(-8) : uses;
     const chunks = h('div', { class: 'ev-chunks' });

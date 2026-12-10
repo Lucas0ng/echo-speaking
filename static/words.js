@@ -1,6 +1,6 @@
 'use strict';
 /* Clickable words. wordify() turns English text into spans of class "w"; clicking one opens the Look Up pop-up (lexicon.js).
-dictLookup() still reads the offline ECDICT entry, used only for word forms and phonetics (never shown in Chinese).
+dictLookup() is kept only as a fallback when lexicon.sqlite is not ready yet (never shown in Chinese).
 Old word cards (S.srs entries with a `cloze` field) are still reviewed in the chunk book. */
 const DICT = new Map(), SENSE = new Map();
 const wordKey = w => String(w || '').toLowerCase().replace(/[’‘]/g, "'").replace(/^[^a-z]+|[^a-z']+$/g, '').replace(/'s$/, '');

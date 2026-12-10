@@ -63,15 +63,33 @@ async function dtStart(src = 'auto', textItems = null) {
 }
 
 /* ---------- playback ---------- */
-let dtAudio = null;
+let dtAudio = null, dtBtn = null;
+function stopDtAudio(except) {
+  if (dtAudio && dtAudio !== except) {
+    try { dtAudio.pause(); } catch {}
+    dtAudio = null;
+    dtBtn?.classList.remove('speaking');
+    dtBtn = null;
+  }
+}
 function dtPlay(item, rate, btn) {
-  stopSay();
-  if (dtAudio) { dtAudio.pause(); dtAudio = null; }
   if (!item.clip) { say(item.text, btn, { rate, voice: item.voice }); return; }
+  const same = !!btn && dtBtn === btn && dtAudio && !dtAudio.paused;
+  pauseAll();
+  if (same) return;
   const a = new Audio('/api/media?path=' + encodeURIComponent(item.clip.path));
-  dtAudio = a; a.preservesPitch = true;
-  a.addEventListener('loadedmetadata', () => { a.currentTime = Math.max(0, item.clip.s - 0.05); a.playbackRate = rate; a.play().catch(() => {}); }, { once: true });
+  dtAudio = a; dtBtn = btn || null; btn?.classList.add('speaking'); a.preservesPitch = true;
+  const done = () => { if (dtAudio === a) { dtAudio = null; dtBtn?.classList.remove('speaking'); dtBtn = null; } };
+  a.addEventListener('loadedmetadata', () => {
+    if (dtAudio !== a) return;
+    a.currentTime = Math.max(0, item.clip.s - 0.05);
+    a.playbackRate = rate;
+    a.play().catch(done);
+  }, { once: true });
   a.addEventListener('timeupdate', () => { if (a.currentTime >= item.clip.e + 0.15) a.pause(); });
+  a.addEventListener('pause', done);
+  a.addEventListener('ended', done);
+  a.addEventListener('error', done);
 }
 
 /* ---------- comparison ---------- */
@@ -248,8 +266,14 @@ function renderDictation() {
   kids.push(h('p', { class: 'rw-step', text: 'Sentence ' + (DT.i + 1) + ' of ' + DT.items.length + (item.clip ? ' · real speech' : '') }));
   kids.push(h('div', { class: 'card dt-card' },
     h('div', { class: 'row' },
-      h('button', { class: 'btn primary', disabled: !done && left <= 0, onclick: e => { if (!done) DT.plays++; dtPlay(item, 1, e.currentTarget); dtRerender(); } }, ic('speak'), 'Play'),
-      h('button', { class: 'btn', disabled: !done && (DT.plays < 1 || left <= 0), title: DT.plays < 1 ? 'Play it once at normal speed first' : '', onclick: e => { if (!done) { DT.plays++; DT.slow++; } dtPlay(item, 0.75, e.currentTarget); dtRerender(); } }, 'Slow 0.75×'),
+      h('button', { class: 'btn primary', id: 'dtPlayBtn', disabled: !done && left <= 0, onclick: e => {
+        if (!done) { DT.plays++; dtRerender(); dtPlay(item, 1, document.getElementById('dtPlayBtn')); }
+        else dtPlay(item, 1, e.currentTarget);
+      } }, ic('speak'), 'Play'),
+      h('button', { class: 'btn', id: 'dtSlowBtn', disabled: !done && (DT.plays < 1 || left <= 0), title: DT.plays < 1 ? 'Play it once at normal speed first' : '', onclick: e => {
+        if (!done) { DT.plays++; DT.slow++; dtRerender(); dtPlay(item, 0.75, document.getElementById('dtSlowBtn')); }
+        else dtPlay(item, 0.75, e.currentTarget);
+      } }, 'Slow 0.75×'),
       h('span', { class: 'muted small', text: done ? '' : left > 0 ? left + ' play' + (left > 1 ? 's' : '') + ' left' : 'No plays left: type what you have' })),
     input,
     done ? null : h('div', { class: 'row' }, h('button', { class: 'btn primary', disabled: !DT.typed.trim() && DT.plays === 0, onclick: submit }, 'Check my dictation'),

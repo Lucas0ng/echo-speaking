@@ -112,9 +112,11 @@ function renderStart(root) {
       h('p', { class: 'intro', text: 'Everything in Echo is in English. Tell us your English scores first, so the words, the dictation and the speaking lessons start at the right level. Keep paper and a pen next to you: you write by hand in Dictation and when you learn new words.' })),
     h('div', { class: 'card' }, h('h3', { text: 'Your scores' }), h('p', { class: 'hint', text: 'Fill in any you have. The best recent one counts for each skill.' }), EXAMS.map(examBox), selfBox),
     h('div', { class: 'card' }, h('h3', { text: 'Your levels' }), lvlRow('written'), lvlRow('listening'), lvlRow('spoken'),
-      h('p', { class: 'hint', text: 'Written sets the level of your daily new words. Listening sets the dictation level. Spoken sets where the speaking lessons start.' }),
+      h('p', { class: 'hint', text: 'Written sets your daily new words. Listening sets your dictation level. Spoken records your level — Stage 1 speaking lessons are ready now, and higher stages are being added.' }),
       S.rb?.place ? h('p', { class: 'hint', text: 'Your speaking check on ' + S.rb.place.date + ' says: start at level ' + S.rb.place.start + ' of 6.' }) : null,
-      h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => { if (typeof startPlacement === 'function') { ST.edit = false; setTab('today'); startPlacement(); } } }, 'Take the 10-minute speaking check'))),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', onclick: () => { if (typeof startPlacement === 'function') { ST.edit = false; setTab('today'); startPlacement(); } } }, S.rb?.place ? 'Redo speaking check' : 'Take the 10-minute speaking check'),
+        S.rb?.place && typeof viewSavedPlacement === 'function' ? h('button', { class: 'btn ghost', onclick: () => { ST.edit = false; setTab('today'); viewSavedPlacement(); } }, 'View result') : null)),
     h('div', { class: 'card' }, h('h3', { text: 'Your 5 new words a day come from' }),
       seg(['level', 'basic1000'], d.wordList, v => { d.wordList = v; rerender(); }, v => (v === 'level' ? 'Words at my level' : 'Basic 1000')),
       h('p', { class: 'hint', text: d.wordList === 'basic1000'
@@ -134,14 +136,19 @@ function renderStart(root) {
 function todayPlan() {
   const L = S.profile?.levels || {};
   const dtToday = (S.dict?.sessions || []).filter(s => s.date === today());
+  const rbToday = (S.rb?.log || []).filter(x => x && x.date === today());
   const left = dailyLeft(), due = wordsDue().length, nPh = dueList().length, nFix = errDueList().length;
   const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
   const revParts = [due && plural(due, 'word'), nPh && plural(nPh, 'phrase'), nFix && plural(nFix, 'fix-it item')].filter(Boolean);
   const revTab = due ? 'review' : nPh ? 'chunks' : nFix ? 'errors' : null;
-  const step = (n, title, sub, done, tab, label) => h('div', { class: 'tp-step' + (done ? ' done' : '') },
+  const step = (n, title, sub, done, action, label) => h('div', { class: 'tp-step' + (done ? ' done' : '') },
     h('span', { class: 'tp-n', text: done ? '✓' : String(n) }),
     h('div', { class: 'grow' }, h('b', { text: title }), h('p', { class: 'muted small', text: sub })),
-    tab ? h('button', { class: 'btn' + (done ? ' ghost' : ' primary'), onclick: () => setTab(tab) }, label) : null);
+    action ? h('button', { class: 'btn' + (done ? ' ghost' : ' primary'), onclick: typeof action === 'function' ? action : () => setTab(action) }, label) : null);
+  const jumpLesson = () => {
+    const el = document.getElementById('rbLessonAnchor');
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  };
   return h('section', { class: 'card today-plan' },
     h('div', { class: 'row wrap' }, h('h3', { class: 'grow', text: 'Today' }),
       h('span', { class: 'muted small', text: 'Written ' + (L.written || '?') + ' · Listening ' + (S.dict?.level || L.listening || '?') + ' · Spoken ' + (L.spoken || '?') }),
@@ -149,7 +156,7 @@ function todayPlan() {
     step(1, 'Dictation', dtToday.length ? 'Done: ' + Math.round(dtToday[dtToday.length - 1].acc * 100) + '% of words right' : '8 sentences at your level, about 7 minutes. Paper and a pen ready.', dtToday.length > 0, 'dictation', dtToday.length ? 'Again' : 'Start'),
     step(2, '5 new words', left ? left + ' of 5 to go. Write each word and your sentence on paper.' : 'All 5 learned', !left, 'review', left ? 'Learn' : 'See them'),
     step(3, 'Review', revParts.length ? revParts.join(' · ') + ' due' : 'Nothing due', !revParts.length, revTab, 'Review'),
-    step(4, 'Speaking lesson', 'Below: say it, don’t read it.', false, null, ''));
+    step(4, 'Speaking lesson', rbToday.length ? 'Done: ' + plural(rbToday.length, 'lesson') + ' today' : 'Below: say it, don’t read it (25 min, or skip on busy days).', rbToday.length > 0, jumpLesson, rbToday.length ? 'More' : 'Go'));
 }
 
 /* Settings: levels, word list, and opening Echo every morning at 8:00. */

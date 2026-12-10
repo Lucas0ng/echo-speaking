@@ -18,7 +18,7 @@ CHAT.view 里你的每条消息 { role: 'me', text, unclear?, repair?, fb?, help
 */
 const SCEN = {
   // Every scene has goals that can be judged at the end: done, partly, or not (chatSummary "task").
-  topic: { label: 'Today\'s topic', role: n => 'You are a friendly, curious friend. Chat with the learner about "' + LESSONS[n - 1].t + '": ask about their own experience and opinions, react to what they say and follow up on it, like a real conversation. Ask one question at a time.',
+  topic: { label: 'Today\'s topic', role: () => 'You are a friendly, curious friend. Chat with the learner about "' + todayTopic().topic + '": ask about their own experience and opinions, react to what they say and follow up on it, like a real conversation. Ask one question at a time.',
     tasks: [['Give your own view and one reason, then ask what your partner thinks', 'make their own view and one reason clear, then ask the partner for their view'],
       ['Tell a real story about this topic, and add details when your partner asks', 'tell a real experience related to the topic, and add details when the partner asks'],
       ['React to what your partner says and ask a follow-up question, at least twice', 'at least twice, react to what the partner said and ask a follow-up question']] },
@@ -99,7 +99,11 @@ function chatMarkUnclear(r) {
   const mine = CHAT.view.filter(v => v.role === 'me'), last = mine[mine.length - 1], prev = mine[mine.length - 2];
   if (!last) return;
   if (r?.unclear === true) last.unclear = true;
-  else if (prev?.unclear) last.repair = true;
+  else if (prev?.unclear) {
+    last.repair = true;
+    (S.repairs ||= []).push({ t: Date.now(), fixed: true, src: 'chat' });
+    save();
+  }
   if (['asked', 'reacted', 'answer'].includes(r?.move)) last.move = r.move;
 }
 const chatStats = () => { const me = CHAT.view.filter(v => v.role === 'me'); return { msgs: me.length, unclear: me.filter(v => v.unclear).length, repair: me.filter(v => v.repair).length, help: me.filter(v => v.help).length, asked: me.filter(v => v.move === 'asked').length, reacted: me.filter(v => v.move === 'reacted').length }; };

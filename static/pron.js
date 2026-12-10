@@ -105,8 +105,8 @@ function pronParse(heard, words, items) {
   }
   return out;
 }
-/* ---------- evidence from words heard as something else, via ECDICT phonetics ---------- */
-const PH_UNITS = ['tʃ', 'dʒ', 'i:', 'u:', 'ɑ:', 'ɔ:', 'ә:', 'ə:', 'ei', 'ai', 'au', 'ɔi', 'әu', 'əu', 'iә', 'iə', 'єә', 'eә', 'uә'];
+/* ---------- evidence from words heard as something else, via lexicon.sqlite (CMUdict American IPA) ---------- */
+const PH_UNITS = ['tʃ', 'dʒ', 'eɪ', 'aɪ', 'aʊ', 'ɔɪ', 'oʊ', 'i:', 'u:', 'ɑ:', 'ɔ:', 'ә:', 'ə:', 'ei', 'ai', 'au', 'ɔi', 'әu', 'əu', 'iә', 'iə', 'єә', 'eә', 'uә'];
 function phonemes(ph) {
   const p = String(ph || '').replace(/[ˈˌ'.,\s()]/g, '').replace(/ɡ/g, 'g'), out = [];
   for (let i = 0; i < p.length;) { const u = PH_UNITS.find(x => p.startsWith(x, i)); out.push(u || p[i]); i += u ? u.length : 1; }
@@ -124,20 +124,47 @@ function phSubs(a, b) {
   }
   return subs;
 }
-const PH_CONTRAST = [['θ', 's', 'th-s'], ['ð', 'd', 'dh-d'], ['v', 'w', 'v-w'], ['i:', 'i', 'ee-i'], ['æ', 'e', 'ae-e'], ['l', 'n', 'l-n'], ['r', 'l', 'r-l'], ['n', 'ŋ', 'n-ng'], ['ʃ', 's', 'sh-s']];
+const PH_CONTRAST = [
+  ['θ', 's', 'th-s'], ['ð', 'd', 'dh-d'], ['v', 'w', 'v-w'],
+  ['i', 'ɪ', 'ee-i'], ['i:', 'i', 'ee-i'],
+  ['æ', 'ɛ', 'ae-e'], ['æ', 'e', 'ae-e'],
+  ['l', 'n', 'l-n'], ['r', 'l', 'r-l'], ['n', 'ŋ', 'n-ng'], ['ʃ', 's', 'sh-s'],
+];
 const FINAL_VOICING = [['d', 't'], ['z', 's'], ['v', 'f'], ['g', 'k']];
 const subContrast = ([x, y, fin]) => (fin && FINAL_VOICING.some(([v, u]) => (x === v && y === u) || (x === u && y === v)) ? 'final-voicing'
   : PH_CONTRAST.find(([p, q]) => (x === p && y === q) || (x === q && y === p))?.[2]) || null;
-/* For items heard as some other word: which of the 10 contrasts that word's sound change belongs to (sad → set: æ→e and
+const PRON_IPA = new Map();
+async function pronPhonetics(words) {
+  const uniq = [...new Set(words.map(w => String(w || '').trim().toLowerCase()).filter(Boolean))];
+  const need = uniq.filter(w => !PRON_IPA.has(w));
+  if (need.length) {
+    try {
+      const info = (await post('/api/words/info', { words: need })).info || {};
+      for (const w of need) if (info[w]?.ipa) PRON_IPA.set(w, info[w].ipa);
+    } catch {}
+    const still = need.filter(w => !PRON_IPA.has(w));
+    if (still.length && typeof dictLookup === 'function') {
+      await Promise.all(still.map(async w => {
+        const d = await dictLookup(w).catch(() => null);
+        if (d?.phonetic) PRON_IPA.set(w, d.phonetic);
+      }));
+    }
+  }
+  return Object.fromEntries(uniq.map(w => [w, PRON_IPA.get(w) || '']));
+}
+/* For items heard as some other word: which of the 10 contrasts that word's sound change belongs to (sad → set: æ→ɛ and
    final d→t). Sets it.heard = the word heard, it.hits = contrast ids, and ok = false when its own contrast is among them. */
 async function pronEnrich(items) {
-  await Promise.all(items.filter(it => it.raw).map(async it => {
-    const [a, b] = await Promise.all([dictLookup(it.word).catch(() => null), dictLookup(it.raw).catch(() => null)]);
-    const subs = a?.phonetic && b?.phonetic ? phSubs(phonemes(a.phonetic), phonemes(b.phonetic)) : null;
+  const rawItems = items.filter(it => it.raw);
+  if (!rawItems.length) return items;
+  const ipas = await pronPhonetics(rawItems.flatMap(it => [it.word, it.raw]));
+  for (const it of rawItems) {
+    const pa = ipas[String(it.word || '').toLowerCase()], pb = ipas[String(it.raw || '').toLowerCase()];
+    const subs = pa && pb ? phSubs(phonemes(pa), phonemes(pb)) : null;
     const hits = [...new Set((subs || []).map(subContrast).filter(Boolean))];
-    if (!hits.length) return;
+    if (!hits.length) continue;
     Object.assign(it, { heard: it.raw, hits, ok: hits.includes(it.cid) ? false : null });
-  }));
+  }
   return items;
 }
 function pronSaveTest(items) { pron().tests.push({ t: Date.now(), items }); save(); }
@@ -157,16 +184,44 @@ function pronFocusList() {
   const sc = pronTestScore(tests[tests.length - 1]);
   return Object.entries(sc).filter(([, s]) => s.n && s.ok < s.n).sort((a, b) => a[1].ok / a[1].n - b[1].ok / b[1].n).map(([cid, s]) => ({ cid, ...s }));
 }
-/* Listening drill (high-variability: a different voice each time). Returns the trial; the page plays it with pronSpeak. */
+/* Listening drill (high-variability: a different voice each time). Uses Bailian's 15 English voices when TTS is on, else system voices. */
 // macOS novelty voices (Zarvox, Bells…) and the old formant voices (Eddy, Grandma…) would teach wrong sounds
 const ODD_VOICES = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|deranged|good news|hysterical|jester|junior|organ|pipe organ|ralph|superstar|trinoids|whisper|wobble|zarvox|fred|kathy|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
-function pronVoices() { const seen = new Set(); return VOICES.filter(v => /^en[-_](US|GB|AU|IE|CA|NZ|ZA|IN)/i.test(v.lang) && !ODD_VOICES.test(v.name) && !seen.has(v.name) && seen.add(v.name)); }
+let PRON_TTS_VOICES = null, PRON_TTS_LOADING = false;
+function ensurePronVoices() {
+  if (PRON_TTS_VOICES || PRON_TTS_LOADING || typeof api !== 'function') return;
+  PRON_TTS_LOADING = true;
+  api('/api/tts/voices').then(j => {
+    if (Array.isArray(j?.voices) && j.voices.length) {
+      PRON_TTS_VOICES = j.voices.map(v => ({ id: v.id, name: v.label || v.id, bailian: true }));
+      if (typeof TAB !== 'undefined' && TAB === 'pron' && typeof PR !== 'undefined' && PR.view === 'home' && typeof renderPron === 'function') renderPron();
+    }
+  }).catch(() => {}).finally(() => { PRON_TTS_LOADING = false; });
+}
+const pronVoiceKey = v => (v ? (v.id || v.voiceURI || v.name || '') : '');
+function pronVoices() {
+  if (typeof STATUS !== 'undefined' && STATUS.tts?.on) {
+    ensurePronVoices();
+    if (PRON_TTS_VOICES?.length) return PRON_TTS_VOICES;
+    if (typeof DT_VOICES !== 'undefined' && DT_VOICES.length) {
+      return DT_VOICES.map(id => ({ id, name: id.replace(/_v[\d.]+$/, '') + ' · Bailian', bailian: true }));
+    }
+  }
+  const seen = new Set();
+  return VOICES.filter(v => /^en[-_](US|GB|AU|IE|CA|NZ|ZA|IN)/i.test(v.lang) && !ODD_VOICES.test(v.name) && !seen.has(v.name) && seen.add(v.name));
+}
 function pronListenTrial(cid, lastVoice) {
   const c = contrast(cid), pair = pick(c.pairs), word = pick(pair), vs = pronVoices();
-  const voice = pick(vs.filter(v => v !== lastVoice).length ? vs.filter(v => v !== lastVoice) : vs) || null;
+  const lastK = pronVoiceKey(lastVoice);
+  const pool = lastK ? vs.filter(v => pronVoiceKey(v) !== lastK) : vs;
+  const voice = pick(pool.length ? pool : vs) || null;
   return { cid, word, options: shuffle(pair), voice };
 }
 function pronSpeak(word, voice) {
+  if (voice?.bailian && typeof say === 'function') {
+    say(word, null, { voice: voice.id, rate: 1 });
+    return;
+  }
   try {
     speechSynthesis.cancel(); pauseAll();
     const u = new SpeechSynthesisUtterance(word);

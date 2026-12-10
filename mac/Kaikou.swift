@@ -167,6 +167,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
       return
     }
     let logURL = projectDir.appendingPathComponent("server.log")
+    trimLogIfNeeded(logURL)
     if !FileManager.default.fileExists(atPath: logURL.path) { FileManager.default.createFile(atPath: logURL.path, contents: nil) }
     let log = try? FileHandle(forWritingTo: logURL)
     log?.seekToEndOfFile()
@@ -222,6 +223,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, WKUIDelegate, WKNaviga
   // ------------------------------------------------------------ web view delegates
   func userContentController(_ c: WKUserContentController, didReceive message: WKScriptMessage) {
     appLog("page " + String(describing: message.body))
+  }
+
+  /// Keeps server.log bounded across months of use: when it exceeds 2 MB on launch, keep the newest ~256 KB from a line boundary.
+  func trimLogIfNeeded(_ url: URL) {
+    let limit: UInt64 = 2 * 1024 * 1024
+    let keep = 256 * 1024
+    guard let attrs = try? FileManager.default.attributesOfItem(atPath: url.path),
+          let size = attrs[.size] as? UInt64, size > limit,
+          let fh = try? FileHandle(forReadingFrom: url) else { return }
+    defer { try? fh.close() }
+    fh.seek(toFileOffset: size - UInt64(keep))
+    var tail = fh.readDataToEndOfFile()
+    if let nl = tail.firstIndex(of: 0x0A), nl + 1 < tail.endIndex {
+      tail = tail[(nl + 1)...]
+    }
+    try? tail.write(to: url, options: .atomic)
   }
 
   /// Appends a line to server.log so page problems inside the app window can be read later.
