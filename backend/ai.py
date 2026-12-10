@@ -32,6 +32,30 @@ from backend.config import (
 
 CURRENT_USER_ID: contextvars.ContextVar[str | None] = contextvars.ContextVar("echo_user_id", default=None)
 CURRENT_USAGE_METRIC: contextvars.ContextVar[str] = contextvars.ContextVar("echo_usage_metric", default="ai")
+USER_API_KEYS: contextvars.ContextVar[dict[str, str]] = contextvars.ContextVar("echo_user_keys", default={})
+
+# Hardcoded official upstream endpoints for user-supplied (BYOK) keys to prevent SSRF.
+OFFICIAL_BYOK_URLS = {
+    "deepseek": "https://api.deepseek.com",
+    "omni": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+    "tts": "https://dashscope.aliyuncs.com/api/v1",
+}
+
+
+def byok_key(kind: str) -> str:
+    """Return the per-request user-supplied API key ('deepseek' or 'bailian') in cloud mode, or ''."""
+    if not is_cloud_mode():
+        return ""
+    return str((USER_API_KEYS.get() or {}).get(kind) or "").strip()
+
+
+def _scrub(text: str) -> str:
+    s = scrub_secrets(text)
+    for k in (USER_API_KEYS.get() or {}).values():
+        k = str(k or "").strip()
+        if len(k) >= 6 and k in s:
+            s = s.replace(k, "***")
+    return s
 
 # ---------------------------------------------------------------- shared HTTP client with proxy fallback
 _HTTP_CLIENT: httpx.AsyncClient | None = None
@@ -119,6 +143,8 @@ def _record_cloud_usage(
 
 
 def log_usage(p: dict, usage: dict | None) -> None:
+    if p.get("byok"):
+        return
     if not usage or not isinstance(usage, dict):
         return
     now = time.time()
@@ -157,7 +183,9 @@ def log_usage(p: dict, usage: dict | None) -> None:
     )
 
 
-def log_asr_usage(seconds: float) -> None:
+def log_asr_usage(seconds: float, byok: bool = False) -> None:
+    if byok:
+        return
     now = time.time()
     secs = max(0.0, float(seconds))
     cost = round(secs / 3600.0 * DEEPSEEK_ASR_YUAN_PER_HOUR, 6)
@@ -177,7 +205,9 @@ def log_asr_usage(seconds: float) -> None:
     _record_cloud_usage("stt", "DeepSeek", "deepseek-asr", secs=secs, cost=cost)
 
 
-def log_tts_usage(model: str, chars: int) -> None:
+def log_tts_usage(model: str, chars: int, byok: bool = False) -> None:
+    if byok:
+        return
     now = time.time()
     n = max(0, int(chars))
     cost = round(n / 10000.0 * BAILIAN_TTS_YUAN_PER_10K_CHARS, 6)
@@ -242,6 +272,19 @@ def has_cjk(x) -> bool:
 def provider(name: str) -> dict:
     with CFG_LOCK:
         p = dict(CFG["providers"].get(name) or {})
+    if is_cloud_mode():
+        if name == "deepseek" and byok_key("deepseek"):
+            p["api_key"] = byok_key("deepseek")
+            p["base_url"] = OFFICIAL_BYOK_URLS["deepseek"]
+            p["model"] = p.get("model") or "deepseek-flash"
+            p["byok"] = True
+            return p
+        if name == "omni" and byok_key("bailian"):
+            p["api_key"] = byok_key("bailian")
+            p["base_url"] = OFFICIAL_BYOK_URLS["omni"]
+            p["model"] = p.get("model") or "qwen3.8-omni-flash"
+            p["byok"] = True
+            return p
     if not p or not p.get("api_key") or not p.get("model"):
         if is_cloud_mode():
             raise HTTPException(503, f"{p.get('label', name)} is not enabled on this server yet.")
@@ -276,7 +319,7 @@ def _parse_chat_content(p: dict, r: httpx.Response) -> tuple[str, dict | None]:
     if not isinstance(data, dict):
         raise HTTPException(502, f"{p.get('label')} returned an unexpected response.")
     if data.get("error") and not data.get("choices"):
-        err_msg = scrub_secrets(str(data["error"]))[:300]
+        err_msg = _scrub(str(data["error"]))[:300]
         raise HTTPException(502, f"{p.get('label')} returned an error: {err_msg}")
     choices = data.get("choices")
     if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
@@ -315,7 +358,7 @@ async def chat_completion(
                 body.pop("response_format", None)
                 r = await client.post(url, json=body, headers=headers)
             if r.status_code >= 400:
-                detail = scrub_secrets(r.text)[:300]
+                detail = _scrub(r.text)[:300]
                 raise HTTPException(502, f"{p.get('label')} returned an error {r.status_code}: {detail}")
             content, usage = _parse_chat_content(p, r)
             log_usage(p, usage)
@@ -323,7 +366,7 @@ async def chat_completion(
         parts, usage = [], None
         async with client.stream("POST", url, json=body, headers=headers) as r:
             if r.status_code >= 400:
-                txt = scrub_secrets((await r.aread()).decode("utf-8", "ignore"))[:300]
+                txt = _scrub((await r.aread()).decode("utf-8", "ignore"))[:300]
                 raise HTTPException(502, f"{p.get('label')} returned an error {r.status_code}: {txt}")
             async for line in r.aiter_lines():
                 if not line.startswith("data:"):
@@ -349,8 +392,11 @@ async def chat_completion(
 
 async def ai_json_en(messages: list, temperature: float = 0.5, think: bool = False):
     """One JSON answer from the text provider; asked again once if any Chinese slipped in."""
-    with CFG_LOCK:
-        tp = CFG.get("text_provider", "deepseek")
+    if is_cloud_mode() and byok_key("deepseek"):
+        tp = "deepseek"
+    else:
+        with CFG_LOCK:
+            tp = CFG.get("text_provider", "deepseek")
     p = provider(tp)
     msgs = [{"role": "system", "content": EN_RULE + "\nReply with one valid JSON value only, no markdown fences, no extra text."}] + messages
     out = extract_json(await chat_completion(p, msgs, True, temperature=temperature, think=think))
@@ -366,7 +412,10 @@ async def ai_json_en(messages: list, temperature: float = 0.5, think: bool = Fal
 async def ai_text_cached(body: dict, before_call=None) -> dict:
     with CFG_LOCK:
         default_tp = CFG.get("text_provider", "deepseek")
-    name = str(body.get("provider") or default_tp)
+    if is_cloud_mode() and byok_key("deepseek") and not body.get("provider"):
+        name = "deepseek"
+    else:
+        name = str(body.get("provider") or default_tp)
     p = provider(name)
     raw_msgs = body.get("messages")
     if raw_msgs is None:
@@ -465,8 +514,13 @@ async def cloud_asr(samples: np.ndarray) -> str:
     Faster than local Whisper and preserves grammar mistakes, but returns no word timings.
     Any failure raises; the caller falls back to local Whisper.
     """
-    with CFG_LOCK:
-        key = str((CFG["providers"].get("deepseek") or {}).get("api_key") or "").strip()
+    user_key = byok_key("deepseek")
+    using_byok = bool(user_key)
+    if using_byok:
+        key = user_key
+    else:
+        with CFG_LOCK:
+            key = str((CFG["providers"].get("deepseek") or {}).get("api_key") or "").strip()
     if not key:
         raise RuntimeError("No DeepSeek key")
     client = get_http_client()
@@ -477,7 +531,7 @@ async def cloud_asr(samples: np.ndarray) -> str:
         timeout=httpx.Timeout(35, connect=10),
     )
     if r.status_code != 200:
-        raise RuntimeError(f"DeepSeek speech recognition failed {r.status_code}: {scrub_secrets(r.text)[:200]}")
+        raise RuntimeError(f"DeepSeek speech recognition failed {r.status_code}: {_scrub(r.text)[:200]}")
     try:
         data = r.json()
     except Exception as e:
@@ -485,7 +539,7 @@ async def cloud_asr(samples: np.ndarray) -> str:
     text = str(data.get("text") or "").strip() if isinstance(data, dict) else ""
     if not text:
         raise RuntimeError("DeepSeek speech recognition returned no text")
-    log_asr_usage(len(samples) / SR)
+    log_asr_usage(len(samples) / SR, byok=using_byok)
     return text
 
 
@@ -539,6 +593,15 @@ def tts_conf(require_on: bool = True) -> dict:
     with CFG_LOCK:
         p = dict(CFG["providers"].get("tts") or {})
         omni_key = str((CFG["providers"].get("omni") or {}).get("api_key") or "").strip()
+    user_bailian = byok_key("bailian")
+    if user_bailian:
+        return {
+            "api_key": user_bailian,
+            "base_url": OFFICIAL_BYOK_URLS["tts"],
+            "model": str(p.get("model") or TTS_DEFAULT_MODEL).strip() or TTS_DEFAULT_MODEL,
+            "voice": str(p.get("voice") or TTS_DEFAULT_VOICE).strip() or TTS_DEFAULT_VOICE,
+            "byok": True,
+        }
     if require_on and not p.get("on"):
         raise HTTPException(400, "Bailian text-to-speech is off. Turn it on in Settings › Voices.")
     key = str(p.get("api_key") or "").strip() or omni_key
@@ -549,6 +612,7 @@ def tts_conf(require_on: bool = True) -> dict:
         "base_url": str(p.get("base_url") or "https://dashscope.aliyuncs.com/api/v1").strip().rstrip("/"),
         "model": str(p.get("model") or TTS_DEFAULT_MODEL).strip() or TTS_DEFAULT_MODEL,
         "voice": str(p.get("voice") or TTS_DEFAULT_VOICE).strip() or TTS_DEFAULT_VOICE,
+        "byok": False,
     }
 
 
@@ -594,7 +658,7 @@ def _tts_cached(digest: str) -> tuple[Path, str] | None:
     return None
 
 
-async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, use_cache: bool = True, before_call=None) -> tuple[Path, str]:
+async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, use_cache: bool = True, before_call=None, byok: bool = False) -> tuple[Path, str]:
     """Synthesize via Bailian TTS and cache under data/tts/<sha256(model+voice+text)>."""
     digest = hashlib.sha256(json.dumps([model, voice, text], ensure_ascii=False, separators=(",", ":")).encode("utf-8")).hexdigest()
     if use_cache:
@@ -642,7 +706,7 @@ async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, 
                     detail = "The free Bailian quota is used up. Top up, or turn off free-quota-only mode in the Bailian console."
                 elif code == "InvalidApiKey":
                     detail = "The Bailian API key is not valid. Enter it again."
-                detail = scrub_secrets(detail)[:200]
+                detail = _scrub(detail)[:200]
                 raise HTTPException(502, f"Bailian text-to-speech failed ({r.status_code}): {detail or 'the service returned an error'}")
             try:
                 data = r.json()
@@ -679,5 +743,22 @@ async def tts_audio(text: str, voice: str, model: str, base_url: str, key: str, 
         ext, mime = _tts_audio_type(raw, content_type, audio_url)
         path = TTS_CACHE / f"{digest}.{ext}"
         atomic_write_bytes(path, raw)
-        log_tts_usage(model, len(text))
+        log_tts_usage(model, len(text), byok=byok)
         return path, mime
+
+
+async def test_byok_key(kind: str) -> dict:
+    """Validate a user-supplied BYOK key against hardcoded official DeepSeek or Bailian endpoints."""
+    if kind == "deepseek":
+        if not byok_key("deepseek"):
+            raise HTTPException(400, "Enter your DeepSeek API key first.")
+        p = provider("deepseek")
+        reply = await chat_completion(p, [{"role": "user", "content": "Reply with the word OK."}], False, think=False)
+        return {"ok": True, "provider": "deepseek", "reply": (reply or "OK").strip()[:60]}
+    if kind == "bailian":
+        if not byok_key("bailian"):
+            raise HTTPException(400, "Enter your Alibaba Cloud Bailian API key first.")
+        p = tts_conf(require_on=False)
+        path, _ = await tts_audio("Hello.", p["voice"], p["model"], p["base_url"], p["api_key"], use_cache=False, byok=True)
+        return {"ok": True, "provider": "bailian", "reply": f"Bailian connected ({max(1, path.stat().st_size // 1024)} KB voice sample)"}
+    raise HTTPException(400, "Choose deepseek or bailian.")

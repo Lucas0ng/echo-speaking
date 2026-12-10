@@ -283,6 +283,19 @@ def _hit_rate(con: sqlite3.Connection, bucket: str, ip: str) -> None:
     )
 
 
+def check_byok_rate(user_id: str, ip: str = "") -> None:
+    """Per-minute CPU/abuse guard for users running with their own API keys (bypasses daily quota)."""
+    rpm = int(os.environ.get("ECHO_BYOK_RPM") or 30)
+    if rpm <= 0:
+        return
+    key = f"{user_id}:{ip or 'unknown'}"
+    with _LOCK:
+        con = _con()
+        _check_rate(con, "byok_rpm", key, rpm, 60, "Too many requests in one minute. Wait a few seconds and try again.")
+        _hit_rate(con, "byok_rpm", key)
+        con.commit()
+
+
 def _effective_tier(row: sqlite3.Row | dict, now: int | None = None) -> str:
     t = int(time.time()) if now is None else now
     if row["plan"] == "pro" and int(row["plan_expires_at"] or 0) > t:

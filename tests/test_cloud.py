@@ -234,6 +234,66 @@ class CloudModeTestCase(unittest.TestCase):
         self.assertTrue(wh2.json()["already_paid"])
         self.assertAlmostEqual(wh2.json()["user"]["credits_yuan"], 9.9, places=2)
 
+    def test_byok_bypasses_quota_locks_official_url_and_scrubs_user_key(self) -> None:
+        cb = self._new_client()
+        cb.post("/api/auth/register", json={"email": "byok@example.com", "password": "password123", "display_name": "ByokUser"})
+
+        seen_providers = []
+
+        async def fake_chat(p, msgs, want_json, **kwargs):
+            from backend import ai
+
+            seen_providers.append(dict(p))
+            ai.log_usage(p, {"prompt_tokens": 300, "completion_tokens": 100})
+            return "OK"
+
+        # Exhaust free daily allowance (3 calls) first
+        with mock.patch("backend.ai.chat_completion", side_effect=fake_chat):
+            for i in range(3):
+                r = cb.post("/api/ai/text", json={"messages": [{"role": "user", "content": f"byok exhaust {i}"}]})
+                self.assertEqual(r.status_code, 200)
+            r_over = cb.post("/api/ai/text", json={"messages": [{"role": "user", "content": "byok over"}]})
+            self.assertEqual(r_over.status_code, 402)
+
+            # Supplying user's own DeepSeek key bypasses 402, uses official DeepSeek URL, and does NOT bill server quota
+            byok_hdr = {"X-User-DeepSeek-Key": "sk-user-own-key-778899"}
+            r_byok = cb.post(
+                "/api/ai/text",
+                json={"messages": [{"role": "user", "content": "byok over"}]},
+                headers=byok_hdr,
+            )
+            self.assertEqual(r_byok.status_code, 200)
+            self.assertEqual(seen_providers[-1]["api_key"], "sk-user-own-key-778899")
+            self.assertEqual(seen_providers[-1]["base_url"], "https://api.deepseek.com")
+            self.assertTrue(seen_providers[-1]["byok"])
+
+            # Explicit GLM request cannot piggyback on DeepSeek BYOK header to bypass quota
+            r_glm = cb.post(
+                "/api/ai/text",
+                json={"provider": "glm", "messages": [{"role": "user", "content": "try glm"}]},
+                headers=byok_hdr,
+            )
+            self.assertIn(r_glm.status_code, (402, 503))
+
+            # BYOK test endpoint validates DeepSeek key
+            r_test = cb.post("/api/byok/test", json={"provider": "deepseek"}, headers=byok_hdr)
+            self.assertEqual(r_test.status_code, 200)
+            self.assertTrue(r_test.json()["ok"])
+
+        # Usage count stayed at 3 (BYOK calls not charged to user's daily free quota)
+        usage = cb.get("/api/usage").json()
+        self.assertEqual(usage["quota"]["used"]["ai"], 3)
+
+        # User BYOK key is scrubbed from upstream errors
+        from backend import ai as ai_mod
+
+        tok = ai_mod.USER_API_KEYS.set({"deepseek": "custom-non-sk-token-998877"})
+        try:
+            scrubbed = ai_mod._scrub("Upstream failed for custom-non-sk-token-998877")
+            self.assertNotIn("custom-non-sk-token-998877", scrubbed)
+        finally:
+            ai_mod.USER_API_KEYS.reset(tok)
+
     def test_frontend_scripts_have_no_global_const_or_function_collisions(self) -> None:
         """All classic scripts in static/index.html share global scope; catch duplicate top-level declarations."""
         import re

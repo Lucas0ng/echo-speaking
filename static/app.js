@@ -44,6 +44,12 @@ const MOD_KEY = IS_MAC ? '⌘' : 'Ctrl';
 /* ================= api ================= */
 async function api(path, opts = {}) {
   let r;
+  if (STATUS?.cloud && typeof byokHeaders === 'function' && path.startsWith('/api/')) {
+    const extra = byokHeaders();
+    if (Object.keys(extra).length) {
+      opts = { ...opts, headers: { ...extra, ...(opts.headers || {}) } };
+    }
+  }
   try { r = await fetch(path, opts); }
   catch {
     if (STATUS?.cloud) throw new Error('Could not reach Echo right now. Check your network connection and try again.');
@@ -178,7 +184,8 @@ async function playTTS(text, btn, tok, rate, voiceOpt) {
   let url = cached;
   if (!url) {
     let r;
-    try { r = await fetch('/api/tts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text, voice }) }); }
+    const hdrs = { 'Content-Type': 'application/json', ...(STATUS?.cloud && typeof byokHeaders === 'function' ? byokHeaders() : {}) };
+    try { r = await fetch('/api/tts', { method: 'POST', headers: hdrs, body: JSON.stringify({ text, voice }) }); }
     catch { throw new Error('tts'); }
     if (tok !== sayTok) return;
     if (!r.ok) throw new Error('tts');
@@ -205,7 +212,7 @@ function say(text, btn, opts = {}) {
   if (same) return;
   const tok = ++sayTok;
   speakingBtn = btn || null; btn?.classList.add('speaking');
-  const useBailian = STATUS.tts?.on && (!STATUS.cloud || S.prefs.ttsOn !== false);
+  const useBailian = (STATUS.tts?.on || (STATUS.cloud && typeof byokActive === 'function' && byokActive().bailian)) && (!STATUS.cloud || S.prefs.ttsOn !== false);
   if (useBailian) {
     playTTS(text, btn, tok, opts.rate, opts.voice).catch(() => { // any failure: silently fall back to the system voice
       if (tok !== sayTok) return;

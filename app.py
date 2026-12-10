@@ -46,7 +46,9 @@ from backend.ai import (
     CURRENT_USAGE_METRIC,
     CURRENT_USER_ID,
     EN_RULE,
+    USER_API_KEYS,
     ai_text_cached,
+    byok_key,
     chat_completion,
     close_http_client,
     cloud_asr,
@@ -55,6 +57,7 @@ from backend.ai import (
     list_provider_models,
     provider,
     summarize_usage,
+    test_byok_key,
     tts_audio,
     tts_conf,
 )
@@ -255,24 +258,37 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(lifespan=lifespan)
 
 
+def _extract_byok_headers(request: Request) -> dict[str, str]:
+    out: dict[str, str] = {}
+    for kind, header in (("deepseek", "x-user-deepseek-key"), ("bailian", "x-user-bailian-key")):
+        val = (request.headers.get(header) or "").strip()
+        if val and len(val) <= 256 and all(32 < ord(c) < 127 for c in val):
+            out[kind] = val
+    return out
+
+
 @app.middleware("http")
 async def security_and_headers(request: Request, call_next):
     blocked = verify_local_request(request)
     if blocked is not None:
         return blocked
     uid_tok = None
+    keys_tok = None
     metric_tok = CURRENT_USAGE_METRIC.set("ai")
     if is_cloud_mode():
         user = _current_user(request)
         uid_tok = CURRENT_USER_ID.set(user["id"] if user else None)
+        keys_tok = USER_API_KEYS.set(_extract_byok_headers(request))
     try:
         resp = await call_next(request)
     finally:
         CURRENT_USAGE_METRIC.reset(metric_tok)
+        if keys_tok is not None:
+            USER_API_KEYS.reset(keys_tok)
         if uid_tok is not None:
             CURRENT_USER_ID.reset(uid_tok)
     path = request.url.path
-    if path.startswith("/api/auth") or path.startswith("/api/billing"):
+    if path.startswith("/api/auth") or path.startswith("/api/billing") or path.startswith("/api/byok"):
         resp.headers["Cache-Control"] = "private, no-store"
     elif not path.startswith("/api/media"):
         resp.headers["Cache-Control"] = "no-cache"
@@ -430,6 +446,16 @@ async def api_billing_webhook(req: Request):
     )
 
 
+@app.post("/api/byok/test")
+async def api_byok_test(req: Request):
+    if not is_cloud_mode():
+        raise HTTPException(404, "BYOK test is only enabled in cloud mode.")
+    uid = _require_uid(req)
+    accounts.check_byok_rate(uid, client_ip(req))
+    body = await read_json_object(req)
+    return await test_byok_key(str(body.get("provider") or "").strip().lower())
+
+
 # ---------------------------------------------------------------- dictionary & TTS
 @app.get("/api/dict")
 def api_dict(req: Request, w: str = ""):
@@ -451,8 +477,13 @@ async def api_tts(req: Request):
         raise HTTPException(400, f"Read-aloud takes at most 600 characters at a time (this is {len(text)}). Split it up.")
     p = tts_conf()
     voice = str(body.get("voice") or p["voice"]).strip() or p["voice"]
-    before = (lambda: accounts.check_quota(uid, "tts")) if uid else None
-    path, mime = await tts_audio(text, voice, p["model"], p["base_url"], p["api_key"], before_call=before)
+    if uid and p.get("byok"):
+        before = lambda: accounts.check_byok_rate(uid, client_ip(req))
+    elif uid:
+        before = lambda: accounts.check_quota(uid, "tts")
+    else:
+        before = None
+    path, mime = await tts_audio(text, voice, p["model"], p["base_url"], p["api_key"], before_call=before, byok=bool(p.get("byok")))
     return FileResponse(path, media_type=mime)
 
 
@@ -667,10 +698,14 @@ async def api_stt(
     norm_line = "academic" if line == "academic" else "daily"
 
     if cloud_mode:
-        q = accounts.check_quota(uid, "stt")
-        max_secs = int(q.get("max_clip_secs") or 120)
+        if byok_key("deepseek"):
+            accounts.check_byok_rate(uid, client_ip(req))
+            max_secs = 240
+        else:
+            q = accounts.check_quota(uid, "stt")
+            max_secs = int(q.get("max_clip_secs") or 120)
         if secs > max_secs + 5:
-            raise HTTPException(400, f"Recording is too long for your current plan (limit {max_secs} s). Upgrade to Echo Pro for up to 4 minutes.")
+            raise HTTPException(400, f"Recording is too long for your current plan (limit {max_secs} s). Upgrade to Echo Pro or use your own API key for up to 4 minutes.")
         try:
             text = await cloud_asr_long(samples)
         except Exception as e:
@@ -821,7 +856,13 @@ async def api_ai_text(req: Request):
     if not is_cloud_mode():
         mark_active()
     body = await read_json_object(req)
-    before = (lambda: accounts.check_quota(uid, "ai")) if uid else None
+    req_prov = str(body.get("provider") or "").strip().lower()
+    if uid and byok_key("deepseek") and (not req_prov or req_prov == "deepseek"):
+        before = lambda: accounts.check_byok_rate(uid, client_ip(req))
+    elif uid:
+        before = lambda: accounts.check_quota(uid, "ai")
+    else:
+        before = None
     return await ai_text_cached(body, before_call=before)
 
 
@@ -829,7 +870,10 @@ async def api_ai_text(req: Request):
 async def api_ai_audio(req: Request, audio: UploadFile = File(...), prompt: str = Form(...), want_json: int = Form(1)):
     uid = _require_uid(req)
     if uid:
-        accounts.check_quota(uid, "audio_ai")
+        if byok_key("bailian"):
+            accounts.check_byok_rate(uid, client_ip(req))
+        else:
+            accounts.check_quota(uid, "audio_ai")
     if not is_cloud_mode():
         mark_active()
     p = provider("omni")
@@ -1015,7 +1059,12 @@ async def api_lookup(req: Request):
     if not is_cloud_mode():
         mark_active()
     body = await read_json_object(req)
-    before = (lambda: accounts.check_quota(uid, "ai")) if uid else None
+    if uid and byok_key("deepseek"):
+        before = lambda: accounts.check_byok_rate(uid, client_ip(req))
+    elif uid:
+        before = lambda: accounts.check_quota(uid, "ai")
+    else:
+        before = None
     return await lookup_word(body, before_call=before)
 
 

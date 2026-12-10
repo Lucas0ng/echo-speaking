@@ -18,7 +18,64 @@ const CLOUD = {
   redeemErr: '',
   upgradeMsg: '',
   upgradeErr: '',
+  byokMsg: {},
 };
+
+const BYOK_STORE_KEY = 'echo_byok_v1';
+
+function byokLoad() {
+  try {
+    const raw = localStorage.getItem(BYOK_STORE_KEY);
+    if (!raw) return { deepseek: '', bailian: '' };
+    const j = JSON.parse(raw);
+    return {
+      deepseek: String(j?.deepseek || '').trim(),
+      bailian: String(j?.bailian || '').trim(),
+    };
+  } catch {
+    return { deepseek: '', bailian: '' };
+  }
+}
+
+function byokSave(patch) {
+  const cur = byokLoad();
+  const next = {
+    deepseek: 'deepseek' in patch ? String(patch.deepseek || '').trim() : cur.deepseek,
+    bailian: 'bailian' in patch ? String(patch.bailian || '').trim() : cur.bailian,
+  };
+  try {
+    if (!next.deepseek && !next.bailian) localStorage.removeItem(BYOK_STORE_KEY);
+    else localStorage.setItem(BYOK_STORE_KEY, JSON.stringify(next));
+  } catch {}
+  renderAccountChip();
+  return next;
+}
+
+function byokClear() {
+  try { localStorage.removeItem(BYOK_STORE_KEY); } catch {}
+  CLOUD.byokMsg = {};
+  renderAccountChip();
+}
+
+function byokActive() {
+  const k = byokLoad();
+  return { deepseek: !!k.deepseek, bailian: !!k.bailian, any: !!(k.deepseek || k.bailian) };
+}
+
+function byokHeaders() {
+  if (!STATUS?.cloud) return {};
+  const k = byokLoad();
+  const out = {};
+  if (k.deepseek) out['X-User-DeepSeek-Key'] = k.deepseek;
+  if (k.bailian) out['X-User-Bailian-Key'] = k.bailian;
+  return out;
+}
+
+function byokMask(k) {
+  k = String(k || '').trim();
+  if (!k) return '';
+  return k.length <= 6 ? '••••' : '••••' + k.slice(-4);
+}
 
 function cloudSyncFromStatus(st) {
   if (!st || !st.cloud) return;
@@ -144,19 +201,22 @@ function renderAccountChip() {
   bar.hidden = false;
   const u = CLOUD.user;
   const q = CLOUD.quota;
-  const pillLabel = u.plan === 'pro' ? 'Pro' : u.plan === 'credits' ? '¥' + u.credits_yuan.toFixed(2) : u.is_guest ? 'Guest' : 'Free';
+  const own = byokActive();
+  const pillLabel = own.deepseek ? 'Own key' : u.plan === 'pro' ? 'Pro' : u.plan === 'credits' ? '¥' + u.credits_yuan.toFixed(2) : u.is_guest ? 'Guest' : 'Free';
+  const pillClass = (own.deepseek || u.plan === 'pro') ? 'good' : u.is_guest ? 'lamp' : '';
   const leftAi = q ? Math.max(0, (q.limits.ai || 0) - (q.used.ai || 0)) : null;
   const leftStt = q ? Math.max(0, (q.limits.stt || 0) - (q.used.stt || 0)) : null;
+  const metaText = own.deepseek ? 'Using your own DeepSeek key' : leftAi != null ? leftAi + ' AI · ' + leftStt + ' mic left today' : null;
   bar.replaceChildren(
     h('button', {
       class: 'acct-chip',
       type: 'button',
       onclick: () => setTab('settings'),
-      title: 'Account, daily allowance and plan',
+      title: 'Account, daily allowance and API keys',
     },
       h('span', { class: 'acct-name', text: u.display_name || u.email || 'Account' }),
-      h('span', { class: 'tag ' + (u.plan === 'pro' ? 'good' : u.is_guest ? 'lamp' : ''), text: pillLabel }),
-      leftAi != null ? h('span', { class: 'acct-meta mono', text: leftAi + ' AI · ' + leftStt + ' mic left today' }) : null));
+      h('span', { class: 'tag ' + pillClass, text: pillLabel }),
+      metaText ? h('span', { class: 'acct-meta mono', text: metaText }) : null));
 }
 
 /* ================= Quota & Plan Reusable Views ================= */
@@ -267,6 +327,90 @@ function planCardsView(onAfterChange) {
   return wrap;
 }
 
+/* ================= Bring Your Own API Key (Browser-Only) ================= */
+function byokCardView(onAfterChange, { compact = false } = {}) {
+  const keys = byokLoad();
+  const defs = [
+    {
+      id: 'deepseek',
+      title: 'DeepSeek API key',
+      hint: 'Covers AI replies, word cards, dictation, feedback and speech recognition (unlimited, bypasses daily allowance).',
+      placeholder: keys.deepseek ? 'Saved in this browser (' + byokMask(keys.deepseek) + '). Paste a new key to replace.' : 'sk-… from platform.deepseek.com',
+    },
+    ...(compact ? [] : [{
+      id: 'bailian',
+      title: 'Alibaba Cloud Bailian API key (optional)',
+      hint: 'Covers cloud reading voices and AI pronunciation reviews (Qwen-Omni).',
+      placeholder: keys.bailian ? 'Saved in this browser (' + byokMask(keys.bailian) + '). Paste a new key to replace.' : 'sk-… from Alibaba Cloud Bailian',
+    }]),
+  ];
+
+  const rows = defs.map(d => {
+    const has = !!keys[d.id];
+    const inp = h('input', { class: 'text', type: 'password', placeholder: d.placeholder, autocomplete: 'off', spellcheck: 'false' });
+    const msg = CLOUD.byokMsg[d.id] || '';
+    const isErr = msg.startsWith('Error: ');
+    const saveKey = () => {
+      const v = inp.value.trim();
+      if (!v) return false;
+      byokSave({ [d.id]: v });
+      inp.value = '';
+      return true;
+    };
+    return h('div', { class: 'byok-item' },
+      h('div', { class: 'row' },
+        h('span', { class: has ? 'ok-dot' : 'no-dot' }),
+        h('b', { class: 'small grow', text: d.title }),
+        has ? h('span', { class: 'tag good', text: 'Active · ' + byokMask(keys[d.id]) }) : null),
+      h('p', { class: 'hint', text: d.hint }),
+      inp,
+      h('div', { class: 'row' },
+        h('button', {
+          class: 'btn primary',
+          type: 'button',
+          disabled: CLOUD.busy,
+          onclick: () => {
+            if (!saveKey()) { CLOUD.byokMsg[d.id] = 'Error: Paste an API key first.'; onAfterChange(); return; }
+            CLOUD.byokMsg[d.id] = 'Saved in this browser. Your next requests will use your own key.';
+            onAfterChange();
+          },
+        }, has ? 'Replace' : 'Save key'),
+        h('button', {
+          class: 'btn',
+          type: 'button',
+          disabled: CLOUD.busy,
+          onclick: async () => {
+            if (inp.value.trim()) saveKey();
+            if (!byokLoad()[d.id]) { CLOUD.byokMsg[d.id] = 'Error: Paste an API key first.'; onAfterChange(); return; }
+            CLOUD.busy = true; CLOUD.byokMsg[d.id] = 'Testing…'; onAfterChange();
+            try {
+              const r = await post('/api/byok/test', { provider: d.id });
+              CLOUD.byokMsg[d.id] = 'Connected: ' + (r.reply || 'OK');
+            } catch (err) {
+              CLOUD.byokMsg[d.id] = 'Error: ' + err.message;
+            }
+            CLOUD.busy = false; onAfterChange();
+          },
+        }, 'Test'),
+        has ? h('button', {
+          class: 'btn ghost',
+          type: 'button',
+          disabled: CLOUD.busy,
+          onclick: () => {
+            byokSave({ [d.id]: '' });
+            CLOUD.byokMsg[d.id] = 'Removed from this browser.';
+            onAfterChange();
+          },
+        }, 'Clear') : null),
+      msg ? h('p', { class: isErr ? 'err' : 'small', style: isErr ? '' : 'color:var(--good)', text: isErr ? msg.slice(7) : msg }) : null);
+  });
+
+  return h('div', { class: compact ? 'redeem-box' : 'prov' },
+    h(compact ? 'h4' : 'h3', { class: compact ? 'sub-h' : '', text: compact ? 'Or keep practising free with your own DeepSeek API key' : 'Use your own API keys (free, no daily limits)' }),
+    h('p', { class: 'hint', text: 'Keys stay only in this browser (cleared when you sign out) and are forwarded over HTTPS to the official DeepSeek / Bailian APIs. Echo never stores your keys on the server.' }),
+    ...rows);
+}
+
 /* ================= Upgrade Modal (triggered on HTTP 402) ================= */
 function closeUpgradeModal() {
   if (CLOUD.modal) { CLOUD.modal.remove(); CLOUD.modal = null; }
@@ -288,6 +432,7 @@ async function openUpgradeModal(reason = '') {
       reason ? h('p', { class: 'notice', text: reason }) : null,
       quotaMetersView(CLOUD.quota),
       planCardsView(paint),
+      byokCardView(paint, { compact: true }),
       h('div', { class: 'row' },
         h('span', { class: 'grow hint', text: 'Daily limits reset at 00:00 Beijing time. Cached word cards and phrases do not use your allowance.' }),
         h('button', { class: 'btn ghost', onclick: () => { closeUpgradeModal(); setTab('settings'); } }, 'Open Settings')));
@@ -352,6 +497,7 @@ async function renderCloudSettings(root, status) {
         class: 'btn ghost',
         onclick: async () => {
           flushSave();
+          byokClear();
           try { await post('/api/auth/logout', {}); } catch {}
           CLOUD.user = null; CLOUD.quota = null;
           if (STATUS.auth) { STATUS.auth.user = null; STATUS.auth.quota = null; }
@@ -370,6 +516,9 @@ async function renderCloudSettings(root, status) {
     h('p', { class: 'hint', text: 'Resets daily at 00:00 Beijing time. Cached word cards and TTS audio do not count against your allowance.' }),
     planCardsView(() => renderSettings())));
 
+  // 2b. Bring Your Own API Key (free, browser-only)
+  frag.push(byokCardView(() => renderSettings()));
+
   // 3. Recent orders
   if (CLOUD.orders.length) {
     frag.push(h('div', { class: 'prov' },
@@ -387,7 +536,7 @@ async function renderCloudSettings(root, status) {
   // 5. Voices (per-user preference in S.prefs, never mutating server config)
   const tv = await api('/api/tts/voices').catch(() => null);
   const ttsVoices = tv?.voices?.length ? tv.voices : [{ id: status.tts?.voice || 'Ava_v3.1', label: 'Ava · American, female' }];
-  const serverTtsOn = !!status.tts?.on;
+  const serverTtsOn = !!status.tts?.on || byokActive().bailian;
   const userTtsOn = serverTtsOn && S.prefs.ttsOn !== false;
   const curVoice = S.prefs.ttsVoice || status.tts?.voice || 'Ava_v3.1';
   const ttsSwitch = seg(['system', 'bailian'], userTtsOn ? 'bailian' : 'system', v => {
