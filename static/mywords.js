@@ -41,6 +41,7 @@ function updateWordBadge() {
   const b = $('#wordBadge'); if (!b) return;
   const n = wordsDue().length + dailyLeft();
   b.hidden = !n; b.textContent = n;
+  updateReviewBadge();
 }
 
 /* ---------- today's 5 ---------- */
@@ -230,7 +231,7 @@ function renderMyWords() {
   const all = Object.entries(S.words).filter(([, v]) => v.src !== 'knew');
   const n = s => all.filter(([, v]) => v.status === s).length;
   const rows = all.filter(([, v]) => MW.filter === 'all' || v.status === MW.filter).sort((a, b) => (b[1].t || 0) - (a[1].t || 0));
-  const kids = [h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: 'My Words' }),
+  const kids = [h('header', { class: 'section-head' }, h('h2', { text: 'My words' }),
     h('p', { class: 'intro', text: 'A word counts as known after you get it right at the 30-day review. Meeting it 8 to 12 times in different places helps it stick.' }))];
   kids.push(h('div', { class: 'row wrap' },
     seg(['all', 'new', 'learning', 'known'], MW.filter, v => { MW.filter = v; renderMyWords(); },
@@ -248,7 +249,7 @@ function renderMyWords() {
           onclick: () => { MW.answers[qi] = i; renderMyWords(); } }, String(o)))),
         MW.answers[qi] != null && MW.answers[qi] !== +q.answer ? h('p', { class: 'warn', text: 'Answer: ' + q.options[+q.answer] }) : null))));
   }
-  if (!rows.length) kids.push(h('p', { class: 'hint', text: 'No words here yet. Save words from Look Up, or miss a few in Dictation.' }));
+  if (!rows.length) kids.push(h('p', { class: 'hint', text: 'No words here yet. Look up a word above and tap Save, or miss a few in Dictation.' }));
   else kids.push(h('div', { class: 'table-wrap' }, h('table', { class: 'words-table' },
     h('thead', {}, h('tr', {}, ['Word', 'Status', 'Met it in', 'Added', 'Next review', 'Seen', ''].map(t => h('th', { text: t })))),
     h('tbody', {}, rows.map(([k, v]) => h('tr', {},

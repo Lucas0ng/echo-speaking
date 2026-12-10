@@ -134,7 +134,10 @@ function renderStart(root) {
 function todayPlan() {
   const L = S.profile?.levels || {};
   const dtToday = (S.dict?.sessions || []).filter(s => s.date === today());
-  const left = dailyLeft(), due = wordsDue().length;
+  const left = dailyLeft(), due = wordsDue().length, nPh = dueList().length, nFix = errDueList().length;
+  const plural = (n, w) => n + ' ' + w + (n > 1 ? 's' : '');
+  const revParts = [due && plural(due, 'word'), nPh && plural(nPh, 'phrase'), nFix && plural(nFix, 'fix-it item')].filter(Boolean);
+  const revTab = due ? 'review' : nPh ? 'chunks' : nFix ? 'errors' : null;
   const step = (n, title, sub, done, tab, label) => h('div', { class: 'tp-step' + (done ? ' done' : '') },
     h('span', { class: 'tp-n', text: done ? '✓' : String(n) }),
     h('div', { class: 'grow' }, h('b', { text: title }), h('p', { class: 'muted small', text: sub })),
@@ -145,7 +148,7 @@ function todayPlan() {
       h('button', { class: 'btn ghost', onclick: startEdit }, 'Change')),
     step(1, 'Dictation', dtToday.length ? 'Done: ' + Math.round(dtToday[dtToday.length - 1].acc * 100) + '% of words right' : '8 sentences at your level, about 7 minutes', dtToday.length > 0, 'dictation', dtToday.length ? 'Again' : 'Start'),
     step(2, '5 new words', left ? left + ' of 5 to go' : 'All 5 learned', !left, 'review', left ? 'Learn' : 'See them'),
-    step(3, 'Review', due ? due + ' word' + (due > 1 ? 's' : '') + ' due' : 'Nothing due', !due, due ? 'review' : null, 'Review time'),
+    step(3, 'Review', revParts.length ? revParts.join(' · ') + ' due' : 'Nothing due', !revParts.length, revTab, 'Review'),
     step(4, 'Speaking lesson', 'Below: say it, don’t read it.', false, null, ''));
 }
 
@@ -156,7 +159,8 @@ function settingsLearning(status) {
   return h('div', { class: 'prov' }, h('h3', { text: 'Learning' }),
     h('p', {}, 'Written ', h('b', { text: L.written || '?' }), ' · Listening ', h('b', { text: S.dict?.level || L.listening || '?' }), ' · Spoken ', h('b', { text: L.spoken || '?' }),
       ' · New words from ', h('b', { text: S.profile?.wordList === 'basic1000' ? 'Basic 1000' : 'words at my level' })),
-    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: startEdit }, 'Change scores and levels')),
+    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: startEdit }, 'Change scores and levels'),
+      S.prefs.guided ? h('button', { class: 'btn ghost', onclick: () => { delete S.prefs.guided; save(); setTab('today'); } }, 'Show the get-started list again') : null),
     h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: !!status?.morning, onchange: async e => {
       const on = e.target.checked; msg.textContent = '…';
       try { await post('/api/morning', { on }); msg.textContent = on ? 'Echo will open every day at 8:00.' : 'Turned off.'; }

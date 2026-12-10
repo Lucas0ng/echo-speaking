@@ -83,7 +83,7 @@ const LEARNER = "The learner is an adult whose first language is Chinese, practi
 
 /* ================= state ================= */
 const S = { days: {}, lessons: {}, srs: {}, cards: {}, errs: {}, pron: { tests: [], drills: {} }, shadow: {}, repairs: [], chatTasks: [], rb: { n: 0, unit: 0, log: [], cur: null }, words: {}, wmeta: {}, profile: null, dict: null, redo: [], prefs: { cur: 1, voice: '', ttsRate: 0.95, autoSpeak: true, level: 'normal', rate: 1, blind: false } };
-let LESSONS = [], N = 0, STATUS = {}, CFG = null;
+let LESSONS = [], N = 0, STATUS = {}, CFG = null, LESSON_ERR = '';
 /* Nothing is saved until the stored progress has loaded: saving the empty starting state would wipe it. */
 let saveT, stateLoaded = false, saveWarned = false;
 function save() {
@@ -95,16 +95,6 @@ function save() {
 function day(d = today()) { return S.days[d] || (S.days[d] = {}); }
 function lessonRec(n) { return S.lessons[n] || (S.lessons[n] = {}); }
 function markDay(flag) { const d = day(); if (flag === 'ch') d.ch = (d.ch || 0) + 1; else d[flag] = true; save(); renderHeader(); }
-/* Only speaking marks a step done: shadowing 5 sentences, saying the chunk sentence, or talking on the topic. */
-function markLesson(n, step) {
-  const L = lessonRec(n);
-  if (L.skip) delete L.skip[step];
-  (L.d ||= {})[step] = today(); // last day each step was spoken; the next day's warm-up retells the last talk
-  if (!L[step]) { L[step] = true; if (lessonDone(n) && !L.at) L.at = today(); }
-  markDay(step);
-}
-/* Moving on without speaking is a skip, kept apart from done: it never counts towards the lesson or the habit dots. */
-function skipLesson(n, step) { const L = lessonRec(n); if (!L[step]) { (L.skip ||= {})[step] = today(); save(); } }
 const DAY_FLAGS = ['sh', 'ph', 'sp', 'rv', 'rt', 'bl', 'er', 'pr', 'so', 'wu', 'rb', 'wd', 'dt'];
 const active = d => { const v = S.days[d]; return !!(v && (v.ch || DAY_FLAGS.some(k => v[k]))); };
 const FLAG_ZH = { wu: 'Warm-up', sh: 'Shadowing', ph: 'Phrases', sp: 'Speaking', ch: 'AI Chat', rt: '4/3/2 Retell', so: 'Talk to Yourself', rv: 'Review', er: 'Fix-it List', pr: 'Sounds', bl: 'Baseline', rb: 'Lesson', wd: 'Words', dt: 'Dictation' };
@@ -114,7 +104,7 @@ const relDay = d => { const n = daysAgo(d); return n === 1 ? 'yesterday' : n + '
 const dayWhat = d => Object.keys(FLAG_ZH).filter(k => S.days[d]?.[k]).slice(0, 2).map(k => FLAG_ZH[k]).join(', ');
 const level = d => { const v = S.days[d]; if (!v) return 0; return Math.min(3, DAY_FLAGS.filter(k => v[k]).length + (v.ch ? 1 : 0)); };
 /* A lesson without a BBC phrase (feed not downloaded) is done after shadowing and speaking. */
-const lessonDone = n => { const r = S.lessons[n], L = LESSONS[n - 1]; return !!(r && r.sh && r.sp && (r.ph || (L && !L.b))); };
+const lessonDone = n => { const r = S.lessons[n], L = LESSONS[n - 1]; return !!(r && r.sh && r.sp && (r.ph || (L && !L.b))); }; // old IELTS three-step lessons, kept for past records
 const lessonsDone = () => Object.keys(S.lessons).filter(k => lessonDone(+k)).length;
 
 /* ================= text to speech ================= */
@@ -220,13 +210,19 @@ function schedule(v, g) {
   if (g === 1) { v.ivl = Math.max(1, Math.round((v.ivl || 1) * 1.2)); v.ease = Math.max(1.3, v.ease - 0.15); }
   else if (g === 2) v.ivl = v.reps === 0 ? 1 : v.reps === 1 ? 3 : Math.round(Math.max(1, v.ivl) * v.ease);
   else { v.ivl = v.reps === 0 ? 3 : Math.round(Math.max(1, v.ivl) * v.ease * 1.3); v.ease += 0.15; }
-  v.reps++; v.due = d0.getTime() + v.ivl * DAY; return v;
+  v.reps++; v.due = d0.getTime() + v.ivl * DAY;
+  if (v.pat && typeof patRotate === 'function') patRotate(v); // a lesson pattern shows its next situation next time
+  return v;
 }
 const ivlText = v => (v.ivl === 0 ? '10 min' : v.ivl + (v.ivl === 1 ? ' day' : ' days'));
 function updateBadge() {
   const n = dueList().length, b = $('#dueBadge'); b.textContent = n; b.hidden = !n;
   const en = errDueList().length, eb = $('#errBadge'); if (eb) { eb.textContent = en; eb.hidden = !en; }
+  updateReviewBadge();
 }
+/* The Review entry shows everything due: today's new words and word reviews, phrase cards, and the Fix-it List. */
+function reviewDue() { return (typeof wordsDue === 'function' ? wordsDue().length + dailyLeft() : 0) + dueList().length + errDueList().length; }
+function updateReviewBadge() { const b = $('#reviewBadge'); if (!b) return; const n = reviewDue(); b.textContent = n; b.hidden = !n; }
 
 /* ================= audio: lesson files, recorder ================= */
 const AUDS = new Map();
@@ -730,33 +726,40 @@ function renderHeader() {
   if (STATUS.lessons) $('#railFoot').textContent = STATUS.ielts_transcribed >= STATUS.lessons ? 'All subtitles ready' : 'Subtitles ' + STATUS.ielts_transcribed + ' / ' + STATUS.lessons + ', made in the background';
 }
 let TAB = 'today';
+/* Seven entries in the sidebar; Review, Speak and Drills hold several pages under sub-tabs. TAB is always a page name. */
+const GROUP_OF = { today: 'today', dictation: 'dictation', review: 'review', chunks: 'review', errors: 'review', words: 'words', mine: 'shadowing',
+  chat: 'speak', retell: 'speak', solo: 'speak', progress: 'progress', patterns: 'drills', pron: 'drills', settings: 'settings' };
+const GROUP_LAST = { review: 'review', shadowing: 'mine', speak: 'chat', drills: 'patterns' };
+const TAB_ALIAS = { log: 'progress', ielts: 'mine', help: 'today', lookup: 'words' };
 function setTab(t) {
   togglePageHelp(false);
-  if (t === 'log') t = 'progress';
-  if (!['today', 'lookup', 'dictation', 'review', 'words', 'patterns', 'ielts', 'mine', 'retell', 'solo', 'chunks', 'errors', 'pron', 'chat', 'progress', 'settings', 'help'].includes(t)) t = 'today';
+  t = TAB_ALIAS[t] || t;
+  if (GROUP_LAST[t] && !GROUP_OF[t]) t = GROUP_LAST[t]; // a sidebar entry opens its last page
+  if (!GROUP_OF[t]) t = 'today';
   if (TAB !== t) stopEverything();
   TAB = t;
-  $$('.nav a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === t)));
+  const g = GROUP_OF[t];
+  if (GROUP_LAST[g]) GROUP_LAST[g] = t;
+  $$('.nav a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === g)));
+  $$('.subnav').forEach(n => { n.hidden = n.dataset.group !== g; });
+  $$('.subnav a').forEach(a => a.setAttribute('aria-selected', String(a.dataset.tab === t)));
   $$('main[data-view]').forEach(m => { m.hidden = m.dataset.view !== t; });
-  ({ today: renderCourse, lookup: renderLookUp, dictation: renderDictation, review: renderWordReview, words: renderMyWords, patterns: renderPatterns, ielts: renderToday, mine: renderMine, retell: renderRetell, solo: renderSolo, chunks: renderChunks, errors: renderErrors, pron: renderPron, chat: renderChat, progress: renderProgress, settings: renderSettings, help: renderHelp })[t]();
+  ({ today: renderCourse, dictation: renderDictation, review: renderWordReview, chunks: renderChunks, errors: renderErrors, words: () => { renderLookUp(); renderMyWords(); },
+    mine: renderMine, chat: renderChat, retell: renderRetell, solo: renderSolo, patterns: renderPatterns, pron: renderPron, progress: renderProgress, settings: renderSettings })[t]();
   if (location.hash !== '#' + t) history.replaceState(null, '', '#' + t);
-  $('#pageHelp').hidden = t === 'help';
 }
-$$('.nav a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); setTab(a.dataset.tab); }));
+$$('.nav a, .subnav a').forEach(a => a.addEventListener('click', e => { e.preventDefault(); setTab(a.dataset.tab); }));
 $('#railLook')?.addEventListener('submit', e => { e.preventDefault(); const q = $('#railLookInput').value.trim(); if (q) { $('#railLookInput').value = ''; openLookUp(q); } });
 window.addEventListener('hashchange', () => { const t = location.hash.slice(1); if (t && t !== TAB) setTab(t); });
 function alertBox(msg) { const n = h('div', { class: 'notice', style: 'position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:20;max-width:90vw;box-shadow:0 6px 24px rgba(0,0,0,.18)' }, msg); document.body.append(n); setTimeout(() => n.remove(), 5000); }
 
 /* ================= TODAY ================= */
-const topicText = L => L.t;
 function promptText(L) { const t = L.t; if (L.p === 2) return 'Describe ' + t.charAt(0).toLowerCase() + t.slice(1) + '.'; if (L.p === 3) return 'Discuss: ' + t + '. What do you think, and why?'; return 'Talk about: ' + t + '.'; }
 function needKeyNote(kind) {
   const ok = kind === 'omni' ? STATUS.providers?.omni : STATUS.providers?.[STATUS.text_provider];
   if (ok) return null;
   return h('p', { class: 'hint warn' }, kind === 'omni' ? 'AI check needs a Bailian (Qwen-Omni) API key. Add it in Settings.' : 'AI features need a DeepSeek or GLM API key. Add it in Settings.', ' ', h('a', { href: '#settings', onclick: e => { e.preventDefault(); setTab('settings'); } }, 'Open Settings'));
 }
-const LP = {};
-const lp = n => LP[n] || (LP[n] = { sentence: '', check: null, talk: '', review: null, audioReview: null, blob: null, busy: {}, step: null });
 function seg(values, cur, onPick, fmtv = v => v + '×') {
   const box = h('div', { class: 'seg', role: 'group' });
   for (const v of values) box.append(h('button', { 'aria-pressed': String(v === cur), onclick: e => { $$('button', box).forEach(b => b.setAttribute('aria-pressed', String(b === e.currentTarget))); onPick(v); } }, fmtv(v)));
@@ -780,353 +783,10 @@ function rerenderOwner(owner) {
   else renderToday();
 }
 
-let RTOK = 0;
-async function renderToday() {
-  // guide.js 等旧代码仍直接调用 renderToday()；在「今天」页上应重画新课程，在「雅思跟读」页上才画旧课程。
-  if (TAB === 'today' && !$('#view-today').hidden) { renderCourse(); return; }
-  const root = $('#view-ielts'); if (root.hidden) return;
-  const myTok = ++RTOK;
-  if (!N) { root.replaceChildren(...[guideCard(), h('p', { class: 'err', text: STATUS.lesson_error || 'No lessons found. Check the materials folder in Settings.' })].filter(Boolean)); return; }
-  const n = S.prefs.cur, L = LESSONS[n - 1], rec = lessonRec(n), st = lp(n);
-  if (!st.step) st.step = !rec.sh ? 1 : !rec.ph && L.b ? 2 : !rec.sp ? 3 : 1;
-  const frag = [];
-  const gc = guideCard(); if (gc) frag.push(gc);
-  const due = RECS.ok ? BASELINES.filter(baseDue) : [];
-  if (due.length) frag.push(h('div', { class: 'notice row' }, h('span', { class: 'grow', text: 'Baseline recordings due this month: ' + due.map(b => b.title).join(', ') + '. Each takes 1 minute. Every month you can compare with the first one.' }),
-    h('button', { class: 'btn', onclick: () => setTab('progress') }, 'Record')));
+/* The old three-step IELTS lesson is gone; guide.js still calls renderToday() to redraw the Today page. */
+function renderToday() { if (TAB === 'today') renderCourse(); }
 
-  const sel = h('select', { 'aria-label': 'Choose a lesson', onchange: e => goLesson(+e.target.value) },
-    LESSONS.map((x, i) => { const r = S.lessons[i + 1]; return h('option', { value: i + 1, selected: i + 1 === n }, (lessonDone(i + 1) ? '✓ ' : '') + (i + 1) + '. ' + x.t); }));
-  frag.push(h('header', { class: 'lesson-head' },
-    h('div', { class: 'lesson-nav' },
-      h('div', { class: 'row' },
-        h('button', { class: 'btn ghost icon-btn', 'aria-label': 'Previous lesson', disabled: n <= 1, onclick: () => goLesson(n - 1) }, ic('left')),
-        h('span', { class: 'mono', text: 'Lesson ' + n + ' of ' + N }),
-        h('button', { class: 'btn ghost icon-btn', 'aria-label': 'Next lesson', disabled: n >= N, onclick: () => goLesson(n + 1) }, ic('right'))), sel),
-    h('h2', { class: 'lesson-title', text: L.t }),
-    h('div', { class: 'lesson-sub' }, h('span', { class: 'tag', text: 'IELTSCast topic' }), L.x ? h('span', { class: 'tag lamp', text: 'Phrase of the day: ' + L.x }) : null)));
-
-  const wu = warmupCard(n); if (wu) frag.push(wu);
-  const steps = [[1, 'Shadowing', 'Shadow 5 sentences, about 5 min', 'sh'], [2, 'Phrase', L.b ? 'BBC audio, about 3 min' : 'None in this lesson', 'ph'], [3, 'Speaking', 'Talk, then fix one thing, about 3 min', 'sp']];
-  frag.push(h('nav', { class: 'stepper', 'aria-label': 'Lesson steps' }, steps.map(([k, t, sub, flag]) =>
-    h('button', { class: rec[flag] ? 'is-done' : '', 'aria-current': st.step === k ? 'step' : null, onclick: () => { st.step = k; stopEverything(); renderToday(); } },
-      h('span', { class: 'n' }, rec[flag] ? ic('check') : String(k)), h('b', { text: t }), h('small', { text: !rec[flag] && rec.skip?.[flag] ? 'Skipped' : sub })))));
-
-  const panel = h('section', { class: 'panel' });
-  if (st.step === 1) await buildStep1(panel, n, L, rec);
-  else if (st.step === 2) await buildStep2(panel, n, L, rec, st);
-  else buildStep3(panel, n, L, rec, st);
-  frag.push(panel);
-  frag.push(closingCard());
-
-  if (lessonDone(n)) frag.push(h('div', { class: 'next-cta' }, h('span', { text: 'Lesson ' + n + ' is done.' }),
-    h('div', { class: 'row' }, h('button', { class: 'btn', onclick: () => startChatOn(n) }, 'Chat about this topic'), n < N ? h('button', { class: 'btn primary', onclick: () => goLesson(n + 1) }, 'Next lesson') : null)));
-
-  if (myTok !== RTOK || $('#view-ielts').hidden || S.prefs.cur !== n) return;
-  const y = window.scrollY; root.replaceChildren(...frag); window.scrollTo(0, y);
-}
-/* The day opens with a 1-minute retell of the last lesson talked about. After a gap of a day or more it is the way back in:
-   that minute alone counts as having spoken today. */
-const WU = { busy: false, j: null, m: 0 };
-function warmupSource(cur) {
-  let best = null;
-  for (const [k, r] of Object.entries(S.lessons)) {
-    const m = +k, d = r?.d?.sp || r?.at || '';
-    if (!r?.sp || !LESSONS[m - 1] || d === today() || (!d && m === cur)) continue;
-    if (!best || d > best.d || (d === best.d && m > best.m)) best = { m, d };
-  }
-  return best ? best.m : 0;
-}
-function warmupCard(cur) {
-  const m = WU.j ? WU.m : warmupSource(cur); if (!m) return null;
-  const P = LESSONS[m - 1], natural = S.lessons[m]?.natural || '';
-  if (S.days[today()]?.wu && !WU.j) return h('div', { class: 'notice row' }, ic('check'), h('span', { text: 'Warm-up done today: you retold "' + P.t + '".' }));
-  const last = lastActiveDay(), gap = !active(today()) && last && daysAgo(last) >= 2 ? daysAgo(last) - 1 : 0;
-  const on = TMR.owner === 'wu';
-  const btn = h('button', { class: 'btn ' + (on ? 'rec' : 'primary'), disabled: WU.busy, onclick: async () => {
-    const blob = await timedRec('wu', 60, renderToday); if (!blob) { renderToday(); return; }
-    WU.busy = true; WU.j = null; WU.m = m; renderToday();
-    try {
-      WU.j = await sttFull(blob, '', { kind: 'talk', meta: { lesson: m, topic: P.t, prompt: promptText(P), warmup: true } });
-      if (spoke(WU.j, SP_MIN_WORDS)) markDay('wu');
-    } catch (e) { alertBox(e.message); }
-    WU.busy = false; renderToday();
-  } }, on ? [recDot(), 'Done'] : [ic('mic'), WU.j ? 'Again' : 'Start']);
-  const box = h('div', { class: 'result' },
-    h('h3', { text: gap ? 'It has been ' + gap + (gap === 1 ? ' day' : ' days') + '. That is fine. Start with 1 minute.' : 'Warm-up · Retell last time (about 2 min)' }),
-    h('p', {}, 'Last time you talked about "' + P.t + '". Talk about it again for 1 minute, without notes', P.x ? [' and try to use ', h('mark', { text: P.x })] : null, '.'),
-    gap ? h('p', { class: 'hint', text: 'After this minute, today counts as practised. Do as much of the rest as you like.' }) : null,
-    h('div', { class: 'row' }, btn, timerView('wu', 60)),
-    WU.busy ? h('p', { class: 'thinking', text: 'Writing it down…' }) : null);
-  if (WU.j && !WU.busy) {
-    const ok = spoke(WU.j, SP_MIN_WORDS);
-    put(box, ok ? null : h('p', { class: 'err', text: 'That was too short or not clear (at least ' + SP_MIN_WORDS + ' words). Say it again.' }),
-      ok && P.x ? h('p', {}, h('span', { class: 'tag ' + (chunkIn(P.x, WU.j.text) ? 'good' : ''), text: chunkIn(P.x, WU.j.text) ? 'You used "' + P.x + '"' : 'You did not use "' + P.x + '" this time' })) : null,
-      ok ? metricsView(WU.j.metrics) : null,
-      ok && natural ? h('details', {}, h('summary', { text: 'A more natural way to say it, from last time' }), h('div', { class: 'say' }, h('p', { text: natural }), sayBtn(natural))) : null);
-  }
-  return box;
-}
-/* End of the session: what is due for review, then one optional extra picked by how long each method has been left. */
-const EXTRAS = [
-  { k: 'rt', every: 7, tab: 'retell', title: '4/3/2 Retell', why: 'Tell the same story three times, a bit shorter each time. Great for fluency.' },
-  { k: 'ch', every: 7, tab: 'chat', title: 'AI Chat', why: 'Chat with the AI in a real situation. Practise reacting and asking questions.' },
-  { k: 'so', every: 3, tab: 'solo', title: 'Talk to Yourself, 60 seconds', why: 'Keep talking for 60 seconds, even if you get stuck.' },
-  { k: 'pr', every: 14, tab: 'pron', title: 'Sounds', why: 'Practise the sounds you mix up.' },
-];
-function pickExtra() {
-  const since = k => { const d = Object.keys(S.days).filter(x => S.days[x]?.[k]).sort().pop(); return d ? daysAgo(d) : Infinity; };
-  return EXTRAS.map(x => ({ ...x, n: since(x.k) })).filter(x => x.n > 0).sort((a, b) => b.n / b.every - a.n / a.every)[0] || null;
-}
-function closingCard() {
-  const nCards = dueList().length, nErr = errDueList().length, x = pickExtra();
-  const box = h('div', { class: 'result' }, h('h3', { text: 'Wrap-up · about 2 min' }));
-  if (nCards || nErr) box.append(h('div', { class: 'row' },
-    h('span', { class: 'grow', text: [nCards ? nCards + (nCards === 1 ? ' phrase' : ' phrases') + ' due' : '', nErr ? nErr + ' in the Fix-it List to check' : ''].filter(Boolean).join(', ') + '. Do a few.' }),
-    nErr ? h('button', { class: 'btn', onclick: () => setTab('errors') }, 'Fix-it List') : null,
-    nCards ? h('button', { class: 'btn', onclick: () => setTab('chunks') }, 'Phrases') : null));
-  else box.append(h('p', { class: 'hint', text: 'Nothing to review today.' }));
-  if (x) box.append(h('div', { class: 'row' },
-    h('p', { class: 'grow' }, h('b', { text: 'Extra practice today (optional): ' + x.title }), h('br'), h('span', { class: 'hint', text: x.why + (x.n === Infinity ? ' You have not tried it yet.' : ' Last time was ' + x.n + (x.n === 1 ? ' day' : ' days') + ' ago.') })),
-    h('button', { class: 'btn ghost', onclick: () => setTab(x.tab) }, 'Go', ic('right'))));
-  return box;
-}
-function nextStepButton(n, k, rec, flag, how) {
-  const st = lp(n), done = rec[flag];
-  return h('div', { class: 'panel-foot' },
-    done ? h('span', { class: 'tag good', text: 'This step is done' }) : h('span', { class: 'hint', text: how }),
-    h('span', { class: 'grow' }),
-    k < 3 ? h('button', { class: 'btn ' + (done ? 'primary' : 'ghost'), onclick: () => { if (!done) skipLesson(n, flag); st.step = k + 1; stopEverything(); renderToday(); window.scrollTo({ top: 0 }); } }, done ? 'Next step' : 'Skip for now', ic('right')) :
-      h('button', { class: 'btn', onclick: () => startChatOn(n) }, 'Chat about this topic'));
-}
-async function buildStep1(panel, n, L, rec) {
-  let tr = TR.get(L.f);
-  if (!tr?.sentences) { try { tr = await transcript(L.f); } catch (e) { tr = { status: 'error', error: e.message }; } }
-  if (tr.sentences) {
-    let sh = SHADOWS.get(L.f);
-    const fstEl = h('span', { class: 'sh-file-stats' });
-    const paintFst = () => {
-      const fst = shFileStats(L.f);
-      fstEl.textContent = fst.n ? '· Shadowed ' + fst.n + (fst.n === 1 ? ' sentence' : ' sentences') + ' in this episode. Average: first ' + fst.first + '% → latest ' + fst.last + '%' : '';
-      fstEl.hidden = !fst.n;
-    };
-    if (!sh) { sh = new Shadow(L.f, tr.sentences, { label: 'IELTSCast: ' + L.t, onScore: paintFst, onCount: c => { if (c >= 5 && !lessonRec(n).sh) markLesson(n, 'sh'); } }); SHADOWS.set(L.f, sh); }
-    else sh.onScore = paintFst;
-    paintFst();
-    put(panel,
-      h('p', { class: 'intro', text: (L.w ? 'This episode has pauses in the audio. ' : '') + 'Pick a sentence, listen to the original, then shadow it. Your voice is checked automatically. Shadow 5 sentences to finish this step.' }),
-      sh.view(),
-      h('div', { class: 'script-bar' },
-        h('span', {}, 'Speed'), seg([0.75, 0.85, 1], S.prefs.rate, v => { S.prefs.rate = v; save(); }),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: S.prefs.focus !== false, onchange: e => { S.prefs.focus = e.target.checked; save(); sh.rerender(); } }), 'One focus point per sentence'),
-        h('label', { class: 'row' }, h('input', { type: 'checkbox', checked: S.prefs.blind, onchange: e => { S.prefs.blind = e.target.checked; save(); sh.rerender(); } }), 'Blind shadowing: hide the text until you shadow'),
-        h('span', { class: 'grow' }), h('span', { class: 'mono', text: 'Shadowed ' + sh.recs.size + ' / ' + sh.sents.length }), fstEl),
-      needKeyNote('omni'));
-  } else {
-    panel.append(h('p', { class: 'thinking', id: 'trHint-' + L.f, text: String(tr.status).startsWith('error') ? 'Subtitles failed: ' + (tr.error || tr.status) : 'Making sentence-by-sentence subtitles for this episode. This takes a minute or two. Listen to the whole episode for now.' }), nativeAudio(L.f));
-    pollLater(L.f);
-  }
-  panel.append(nextStepButton(n, 1, rec, 'sh', 'Shadow 5 sentences and this step finishes by itself.'));
-}
-async function buildStep2(panel, n, L, rec, st) {
-  if (!L.b) {
-    panel.append(h('p', { class: 'intro', text: 'This lesson has no BBC phrase because the BBC audio was not downloaded. Skip this step and go to Speaking.' }),
-      h('div', { class: 'panel-foot' }, h('span', { class: 'grow' }), h('button', { class: 'btn primary', onclick: () => { st.step = 3; stopEverything(); renderToday(); window.scrollTo({ top: 0 }); } }, 'Next step', ic('right'))));
-    return;
-  }
-  const card = S.cards[n]?.meaning ? S.cards[n] : null; // older cards without an English meaning are made again
-  panel.append(
-    h('div', { class: 'phrase-hero' }, h('div', { class: 'phrase grow' }, h('mark', { text: L.x })), sayBtn(L.x, 'Listen to the phrase'), chunkBtn(L.x, card?.meaning || '', 'BBC The English We Speak')),
-    h('p', { class: 'intro', text: 'Listen to the BBC audio and notice when people use this phrase. Then read the explanation. Last, say a sentence about yourself with it.' }),
-    nativeAudio(L.b));
-  const btr = TR.get(L.b)?.sentences ? TR.get(L.b) : await transcript(L.b).catch(() => ({}));
-  if (btr.sentences) {
-    const stop = ['the', 'and', 'your', 'someone', 'something', "one's", 'into', 'with', 'for', 'out'];
-    const keys = L.x.toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(w => w.length > 2 && !stop.includes(w));
-    const hits = btr.sentences.filter(s => { const t = s.text.toLowerCase(); return keys.length && keys.every(k => t.includes(k.slice(0, Math.max(3, k.length - 2)))); }).slice(0, 6);
-    if (hits.length) {
-      let bsh = SHADOWS.get(L.b + '#hits');
-      if (!bsh) { bsh = new Shadow(L.b, hits, { label: 'BBC: ' + L.x }); SHADOWS.set(L.b + '#hits', bsh); }
-      panel.append(h('h3', { class: 'sub-h', text: 'How it is used in the audio. Shadow it.' }), bsh.view());
-    }
-  } else pollLater(L.b);
-  const cardBox = h('div', { class: 'card' });
-  if (card) renderCard(cardBox, card, L);
-  else {
-    const out = h('div');
-    const b = h('button', { class: 'btn', disabled: !!st.busy.card, onclick: async () => {
-      st.busy.card = true; b.disabled = true; out.replaceChildren(h('p', { class: 'thinking', text: 'AI is writing the explanation…' }));
-      try {
-        const c = await aiText(LEARNER + '\n\nExplain the English chunk "' + L.x + '" (topic of a BBC Learning English "The English We Speak" episode). Write your own examples.\nJSON: {"meaning": "what it means, in one short sentence of simple English", "register": "informal" | "neutral" | "slang" | "formal", "note": "when to use it and when not to, in one or two sentences of simple English", "examples": [{"en": "..."}]} with exactly 3 examples: one about study or research life, one about daily life, one short reply in a conversation.', { think: false });
-        if (!c?.meaning || !Array.isArray(c.examples)) throw new Error('The AI answer was not in the right format. Try again.');
-        S.cards[n] = { meaning: String(c.meaning), register: String(c.register || ''), note: String(c.note || ''), examples: c.examples.slice(0, 3).map(e => ({ en: String(e.en || '') })) };
-        addChunk(L.x, S.cards[n].meaning, 'BBC The English We Speak');
-        save(); st.busy.card = false; renderToday();
-      } catch (e) { st.busy.card = false; b.disabled = false; out.replaceChildren(h('p', { class: 'err', text: e.message })); }
-    } }, 'Explain this phrase');
-    put(cardBox, h('div', { class: 'row' }, b, h('span', { class: 'hint', text: 'The phrase is added to Phrases and comes back for review.' })), out, needKeyNote('text'));
-  }
-  panel.append(cardBox);
-  const ta = h('textarea', { placeholder: 'Say a sentence about yourself with "' + L.x + '". Tap Speak to record. It turns into text.', style: 'min-height:72px' });
-  ta.value = st.sentence; ta.oninput = () => { st.sentence = ta.value; };
-  const chk = h('div');
-  const cb = h('button', { class: 'btn primary', onclick: async () => {
-    const s = ta.value.trim(); if (!s) { ta.focus(); return; }
-    cb.disabled = true; chk.replaceChildren(h('p', { class: 'thinking', text: 'AI is checking…' }));
-    try {
-      const r = await aiText(LEARNER + '\n\nThe learner tried to use the chunk "' + L.x + '"' + (card ? ' (meaning: ' + card.meaning + ')' : '') + ' in this sentence (from speech-to-text; ignore punctuation):\n"' + s + '"\nJSON: {"ok": true or false, "better": "a corrected, more natural version that still uses the chunk", "note": "one or two sentences of feedback in simple English"}', { think: false });
-      st.check = { ok: !!r.ok, better: String(r.better || ''), note: String(r.note || '') };
-      renderToday();
-    } catch (e) { cb.disabled = false; chk.replaceChildren(h('p', { class: 'err', text: e.message })); }
-  } }, 'Check my sentence');
-  if (st.check) chk.append(h('div', { class: 'result' },
-    h('div', { class: 'row' }, h('span', { class: 'tag ' + (st.check.ok ? 'good' : 'lamp'), text: st.check.ok ? 'Good use' : 'Can be better' }), h('span', { text: st.check.note })),
-    st.check.better ? h('div', { class: 'say' }, h('p', { text: st.check.better }), sayBtn(st.check.better), chunkBtn(st.check.better, '', 'My sentence: ' + L.x)) : null));
-  panel.append(h('h3', { class: 'sub-h', text: 'Your turn' }), ta, h('div', { class: 'row' },
-    micButton('ph' + n, async blob => {
-      try {
-        const j = await sttFull(blob, L.x, { kind: 'chunk', meta: { lesson: n, ref: L.x } });
-        st.sentence = (st.sentence ? st.sentence + ' ' : '') + j.text;
-        if (spoke(j, PH_MIN_WORDS)) markLesson(n, 'ph');
-      } catch (e) { alertBox(e.message); }
-      renderToday();
-    }),
-    cb), chk, nextStepButton(n, 2, rec, 'ph', 'Say one sentence with this phrase to finish this step. Typing does not count.'));
-}
-function buildStep3(panel, n, L, rec, st) {
-  const dur = L.p === 2 ? 120 : 60, prompt = promptText(L);
-  panel.append(
-    h('div', { class: 'row' }, h('p', { class: 'prompt grow', text: prompt }), sayBtn(prompt, 'Listen to the question')),
-    h('p', { class: 'intro', text: (L.p === 2 ? 'Think for 1 minute, then talk for 2 minutes. ' : 'Talk for 1 minute. Give reasons and examples. ') + 'Try to use "' + L.x + '".' }));
-  const recOn = Rec.isOn('sp' + n);
-  const tb = h('b', { id: 'spT', text: recOn ? fmt(SPT.elapsed) : fmt(dur) }), bar = h('i', { id: 'spBar', style: 'width:' + (recOn ? Math.min(100, SPT.elapsed / dur * 100) : 0) + '%' });
-  panel.append(h('div', { class: 'timer' },
-    h('button', { class: 'big-rec' + (recOn ? ' on' : ''), onclick: () => speakRec(n, dur) }, recOn ? [h('span', { class: 'rec-dot', style: 'background:#fff' }), 'Done'] : [ic('mic'), st.blob ? 'Again' : 'Start']),
-    tb, h('div', { class: 'bar' }, bar),
-    st.blob && !recOn ? h('button', { class: 'btn', onclick: () => playBlobUrl(st.url) }, ic('play'), 'Play back') : null));
-  const ta2 = h('textarea', { placeholder: 'Your speech turns into text here. You can fix any mistakes.' });
-  ta2.value = st.talk; ta2.oninput = () => { st.talk = ta2.value; };
-  put(panel, st.busy.stt ? h('p', { class: 'thinking', text: 'Writing it down…' }) : null,
-    st.metrics ? h('div', { class: 'card' }, h('h3', { class: 'sub-h', text: 'Numbers for this talk (saved in Progress)' }), metricsView(st.metrics)) : null, ta2);
-  const rb = h('button', { class: 'btn primary', disabled: !!st.busy.review, onclick: async () => {
-    const s = ta2.value.trim(); if (s.split(/\s+/).length < 8) { alertBox('Say a bit more (at least 8 words) before you get feedback.'); return; }
-    st.busy.review = true; renderToday();
-    try {
-      st.review = await aiText(LEARNER + '\n\nSpeaking practice topic: "' + prompt + '"\nTarget chunk for today: "' + L.x + '".\nSpeech-to-text transcript of the learner (ignore punctuation and obvious mis-hearings):\n---\n' + s.slice(0, 6000) + '\n---\nNo band score or rating of any kind.\nJSON: {"comment": "two short sentences of simple English: one thing they did well and the one thing to fix first", "corrected": "their answer with grammar and word choice fixed, same meaning", "natural": "a more fluent, natural version, about the same length", "fixes": [{"original": "the learner\'s exact words", "better": "...", "why": "one short sentence of simple English", "hint": "first fix only"}], "chunks": [{"en": "a useful multi-word chunk for this topic"}], "used_target": true or false}. 1–3 fixes, the one that most hurts understanding first. '
-        + 'The first fix also gets "hint": a short English hint that points at the problem WITHOUT giving the answer (e.g. "Check the tense." or "Is there a more common verb?"); the learner will try to fix it themselves before seeing the rest. "comment" must not give that answer away either. Exactly 4 chunks (multi-word expressions, not single words).' + gapPromptPart(st.stuck) + nounPromptPart() + errPromptPart());
-      if (st.review) {
-        st.review.errKeys = errIngest(st.review.errors, 'Speaking · ' + L.t); st.review.cards = gapIngest(st.review.gaps, 'Stuck', 'Speaking · ' + L.t); st.review.nounCards = nounIngest(st.review.nouns, 'Speaking · ' + L.t); updateBadge();
-        if (st.review.natural) { lessonRec(n).natural = String(st.review.natural).slice(0, 1200); save(); } // shown after tomorrow's retell
-      }
-    } catch (e) { alertBox(e.message); }
-    st.busy.review = false; renderToday();
-  } }, st.busy.review ? 'AI is checking…' : 'Get feedback');
-  const ab = h('button', { class: 'btn', disabled: !st.blob || !!st.busy.audio, onclick: async () => {
-    st.busy.audio = true; renderToday();
-    try {
-      st.audioReview = await aiAudio(st.blob, LEARNER + '\n\nThe audio is the learner talking about this topic: "' + prompt + '". Listen to HOW they speak, not only what they say: fluency, pronunciation (individual sounds, word stress, sentence stress, intonation, chunking), and how natural they sound. Focus on what would make them easier to understand. No band score or rating of any kind.\nJSON: {"summary": "two or three sentences of overall feedback in simple English", "pron_issues": [{"word": "word or phrase as heard", "problem": "...", "tip": "..."}], "fluency_tips": ["..."]}. Write every field in simple English. At most 4 pron_issues and 3 fluency tips.');
-    } catch (e) { alertBox(e.message); }
-    st.busy.audio = false; renderToday();
-  } }, st.busy.audio ? 'AI is listening…' : 'Check sounds and fluency');
-  put(panel, h('div', { class: 'row' }, rb, ab), needKeyNote('text'));
-  if (st.audioReview) panel.append(renderAudioReview(st.audioReview));
-  if (st.review && !repairDone(st.review)) panel.append(repairCard(n, L, st));
-  else if (st.review) {
-    const anaBtn = h('button', { class: 'btn', disabled: !!st.busy.ana, onclick: async () => {
-      const list = splitSentences(st.talk);
-      if (!list.length) { alertBox('No full sentences to break down.'); return; }
-      st.busy.ana = true; renderToday();
-      try { st.ana = await analyzeSentences(list, { mine: true }); }
-      catch (e) { alertBox(e.message); }
-      st.busy.ana = false; renderToday();
-    } }, 'Compare with a native speaker');
-    const resBox = h('div', { class: 'result' }, h('h3', { text: 'What you said (tap a word to look it up)' }),
-      h('div', { class: 'say' }, h('p', {}, wordify(st.talk, { mine: true, src: 'Speaking · ' + L.t }))),
-      h('div', { class: 'row' }, anaBtn, h('span', { class: 'hint', text: 'About ¥0.005. Sentences already checked are free.' })),
-      st.busy.ana ? h('p', { class: 'thinking', text: 'AI is checking each sentence…' }) : null);
-    panel.append(resBox);
-    if (st.ana) for (const x of st.ana) panel.append(analysisView(x, { mine: true, src: 'Speaking · ' + L.t }));
-    put(panel, renderReview(st.review, L), gapNotice(st.review.cards));
-  }
-  panel.append(nextStepButton(n, 3, rec, 'sp', 'Say at least ' + SP_MIN_WORDS + ' words to finish this step. Feedback is optional.'));
-}
-const PH_MIN_WORDS = 4, SP_MIN_WORDS = 15; // spoken words that count as having done step 2 / step 3
-const spoke = (j, min) => !j.metrics?.garbled && wordsOf(j.text).length >= min; // a Whisper loop on noise is not speaking
-const SPT = { elapsed: 0, iv: null };
-async function speakRec(n, dur) {
-  const owner = 'sp' + n, st = lp(n);
-  if (Rec.isOn(owner)) { Rec.stop(); return; }
-  try { await Rec.start(owner); } catch (e) { alertBox(e.message); return; }
-  SPT.elapsed = 0; clearInterval(SPT.iv);
-  SPT.iv = setInterval(() => { SPT.elapsed++; const t = $('#spT'), b = $('#spBar'); if (t) t.textContent = fmt(SPT.elapsed); if (b) b.style.width = Math.min(100, SPT.elapsed / dur * 100) + '%'; if (SPT.elapsed >= dur + 60) Rec.stop(); }, 1000);
-  renderToday();
-  const blob = await Rec.done; clearInterval(SPT.iv);
-  if (blob.size < 800) { renderToday(); return; }
-  if (st.url) URL.revokeObjectURL(st.url);
-  st.blob = blob; st.url = URL.createObjectURL(blob); st.review = null; st.audioReview = null; st.metrics = null; st.ana = null; st.busy.stt = true; renderToday();
-  try {
-    const L = LESSONS[n - 1], j = await sttFull(blob, '', { kind: 'talk', meta: { lesson: n, topic: L.t, prompt: promptText(L) } });
-    st.talk = j.text; st.metrics = j.metrics; st.stuck = j.stuck || [];
-    if (spoke(j, SP_MIN_WORDS)) markLesson(n, 'sp');
-  } catch (e) { alertBox(e.message); }
-  st.busy.stt = false; renderToday();
-}
-function renderCard(box, c, L) {
-  box.append(h('div', { class: 'row' }, h('p', { class: 'grow', text: c.meaning }), c.register ? h('span', { class: 'tag', text: ({ informal: 'Informal', neutral: 'Neutral', slang: 'Slang', formal: 'Formal' })[c.register] || c.register }) : null));
-  if (c.note) box.append(h('p', { class: 'hint', text: c.note }));
-  const list = h('div');
-  for (const e of c.examples || []) list.append(h('div', { class: 'ex' }, sayBtn(e.en), h('span', { class: 'en' }, wordify(e.en, { src: 'Example · ' + L.x })), chunkBtn(e.en, '', 'Example · ' + L.x)));
-  box.append(list);
-}
-/* Self-repair before the feedback: a hint for the most important fix, and the learner says that part again.
-   The rest of the review stays hidden until they fix it, or give up, see the answer and say it once. */
-const REPAIR_TRIES = 2;
-const repairDone = r => !r.fixes?.[0]?.original || ['fixed', 'said'].includes(r.repair?.state);
 const wordsOf = s => String(s || '').toLowerCase().replace(/[^a-z' ]/g, ' ').split(/\s+/).filter(Boolean);
-function saysAll(target, said, need) { const got = new Set(wordsOf(said)), want = wordsOf(target); return want.length > 0 && want.filter(w => got.has(w)).length / want.length >= need; }
-async function repairJudge(f, said) {
-  if (saysAll(f.better, said, 1)) return { ok: true, note: '' };
-  const r = await aiText(LEARNER + '\n\nIn their answer the learner said: "' + f.original + '". A better version: "' + f.better + '" (' + (f.why || '') + ').\nThey got a hint and tried again. Speech-to-text of the new attempt (ignore punctuation):\n"' + said + '"\n'
-    + 'Did they fix that problem? Any correct, natural fix counts; it need not match the better version. Ignore problems elsewhere.\nJSON: {"ok": true or false, "note": "one short sentence of simple English. If it is not fixed, give only another small hint, never the answer"}', { think: false });
-  return { ok: !!r?.ok, note: String(r?.note || '') };
-}
-function repairEnd(R, f, L, state) {
-  R.state = state;
-  (S.repairs ||= []).push({ t: Date.now(), src: 'Speaking · ' + L.t, original: String(f.original), better: String(f.better || ''), said: R.heard, fixed: state === 'fixed', tries: R.tries });
-  if (S.repairs.length > 500) S.repairs.splice(0, S.repairs.length - 500);
-  save();
-}
-function repairCard(n, L, st) {
-  const f = st.review.fixes[0], R = st.review.repair || (st.review.repair = { state: 'open', tries: 0, heard: '', note: '', busy: false });
-  const open = R.state === 'open';
-  const mb = micButton('rp' + n, async blob => {
-    R.busy = true; R.note = ''; renderToday();
-    try {
-      const j = await sttFull(blob, '', { kind: 'review', meta: { ref: f.better, mode: 'repair', lesson: n } });
-      R.heard = j.text;
-      if (!spoke(j, 1)) R.note = 'I did not catch that. Say it again.';
-      else if (R.state === 'open') {
-        const v = await repairJudge(f, j.text); R.tries++;
-        if (v.ok) repairEnd(R, f, L, 'fixed');
-        else { R.note = v.note || 'Not fixed yet. Look at the hint again.'; if (R.tries >= REPAIR_TRIES) { R.state = 'revealed'; R.heard = ''; } }
-      } else if (saysAll(f.better, j.text, 0.8)) repairEnd(R, f, L, 'said');
-      else R.note = 'I did not hear all of it. Say the correct version again.';
-    } catch (e) { R.note = e.message; }
-    R.busy = false; renderToday();
-  }, ['Speak', 'Done']);
-  mb.disabled = R.busy;
-  const box = h('div', { class: 'result' }, h('h3', { text: 'Fix one thing yourself first' }),
-    h('div', { class: 'fix' }, h('span', { class: 'hint', text: 'You said' }), h('s', { text: esc(f.original) })));
-  if (open) put(box, h('p', {}, h('span', { class: 'tag lamp', text: 'Hint' }), ' ', esc(f.hint || 'Something here is wrong or sounds unnatural.')),
-    h('p', { class: 'hint', text: 'Think about how to fix it, then say that part again.' }));
-  else put(box, h('p', { class: 'hint', text: 'Here is the correct way. Say it once to see the feedback.' }),
-    h('div', { class: 'say' }, h('p', { text: esc(f.better) }), sayBtn(esc(f.better))), f.why ? h('p', { class: 'hint', text: esc(f.why) }) : null);
-  put(box, h('div', { class: 'row' }, mb, open && R.tries > 0 && !R.busy ? h('button', { class: 'btn ghost', onclick: () => { R.state = 'revealed'; R.note = ''; R.heard = ''; renderToday(); } }, 'Show the answer') : null),
-    R.busy ? h('p', { class: 'thinking', text: 'Checking…' }) : null,
-    R.heard && !R.busy ? h('p', { class: 'hint', text: 'Heard: ' + R.heard }) : null,
-    R.note && !R.busy ? h('p', { class: 'err', text: R.note }) : null);
-  return box;
-}
 function renderReview(r, L) {
   const box = h('div', { class: 'result' }, h('h3', { text: 'Feedback' }));
   if (r.repair) box.append(h('p', {}, h('span', { class: 'tag ' + (r.repair.state === 'fixed' ? 'good' : ''), text: r.repair.state === 'fixed' ? 'You fixed this yourself' : 'You saw the answer and said it' }), ' ', esc(r.fixes[0].better)));
@@ -1140,17 +800,12 @@ function renderReview(r, L) {
   const errN = errNotice(r.errKeys); if (errN) box.append(errN);
   return box;
 }
-function renderAudioReview(r) {
-  const box = h('div', { class: 'result' }, h('h3', { text: 'AI listened' }));
-  if (r.summary) box.append(h('p', { text: esc(r.summary) }));
-  for (const x of (r.pron_issues || []).slice(0, 4)) box.append(h('div', { class: 'fix' }, h('b', { text: esc(x.word) }), h('span', { class: 'hint', text: esc(x.problem) + (x.tip ? ' → ' + x.tip : '') })));
-  for (const t of (r.fluency_tips || []).slice(0, 3)) box.append(h('p', { class: 'small', text: '· ' + t }));
-  return box;
-}
-function goLesson(n) { n = Math.max(1, Math.min(N, n)); stopEverything(); S.prefs.cur = n; if (!CHAT.started) CHAT.lesson = n; save(); renderHeader(); renderToday(); window.scrollTo({ top: 0 }); }
-
 /* ================= MY MATERIALS ================= */
-const MY = { items: null, folders: [], dir: '', open: null, busy: false, err: '', tok: 0, timer: 0, folder: null, sort: 'date', paste: null };
+const MY = { items: null, folders: [], dir: '', open: null, busy: false, err: '', tok: 0, timer: 0, folder: undefined, sort: 'date', paste: null };
+/* Shadowing is one library: the IELTS course audio is a fixed folder next to the learner's own materials. MY.folder: IELTS, null (all my materials) or a folder name. */
+const IELTS = 'IELTS course';
+const ieltsItems = () => LESSONS.map(L => ({ f: L.f, t: 'Part ' + L.p + ' · ' + L.t, kind: 'audio', folder: IELTS, status: 'done', added: -L.n, ielts: true }));
+const myOwnFolder = () => (MY.folder === IELTS ? '' : MY.folder || '');
 let MY_POLL = 0;
 async function loadMine() {
   try {
@@ -1214,7 +869,7 @@ function minePaste() {
   const title = h('input', { type: 'text', placeholder: 'Title (optional)', value: p.title, oninput: e => { p.title = e.target.value; } });
   const body = h('textarea', { rows: 8, placeholder: 'Paste English text here: an article, a script, your textbook…', oninput: e => { p.text = e.target.value; } }, p.text);
   return h('div', { class: 'card' }, h('h3', { text: 'Paste a text' }), title, body,
-    h('p', { class: 'hint', text: 'It is saved as a .txt file in ' + (MY.folder ? 'the folder “' + MY.folder + '”' : 'My Materials') + ', split into sentences and read aloud for shadowing and dictation.' }),
+    h('p', { class: 'hint', text: 'It is saved as a .txt file in ' + (myOwnFolder() ? 'the folder “' + myOwnFolder() + '”' : 'your materials') + ', split into sentences and read aloud for shadowing and dictation.' }),
     h('div', { class: 'row' },
       h('button', { class: 'btn primary', onclick: async () => {
         try { const j = await post('/api/materials/text', { text: p.text, title: p.title, folder: MY.folder || '' }); MY.items = j.items; MY.folders = j.folders; MY.paste = null; MY.open = j.added[0]; renderMine(); }
@@ -1231,11 +886,12 @@ async function renderMine() {
     if (tok === MY.tok) renderMine();
     return;
   }
-  const it = MY.open ? MY.items.find(x => x.f === MY.open) : null;
+  if (MY.folder === undefined) MY.folder = MY.items.length ? null : IELTS;
+  const it = MY.open ? [...ieltsItems(), ...MY.items].find(x => x.f === MY.open) : null;
   const frag = [];
   if (it) {
     const path = it.f;
-    frag.push(h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { stopEverything(); MY.open = null; renderMine(); } }, ic('left'), 'All materials')));
+    frag.push(h('div', { class: 'row' }, h('button', { class: 'btn ghost', onclick: () => { stopEverything(); MY.open = null; renderMine(); } }, ic('left'), MY.folder === IELTS ? 'IELTS course' : 'All materials')));
     frag.push(h('h2', { class: 'page-title', text: it.t }));
     if (it.kind === 'text') {
       let st = MT.get(path);
@@ -1251,7 +907,7 @@ async function renderMine() {
     if (tok !== MY.tok || root.hidden) return;
     if (tr.sentences) {
       let sh = SHADOWS.get(path);
-      if (!sh) { sh = new Shadow(path, tr.sentences, { label: 'My Materials: ' + it.t }); SHADOWS.set(path, sh); }
+      if (!sh) { sh = new Shadow(path, tr.sentences, { label: (it.ielts ? 'IELTS: ' : 'My Materials: ') + it.t }); SHADOWS.set(path, sh); }
       frag.push(h('p', { class: 'intro', text: 'Pick a sentence, listen, then shadow it. Each take is checked on this computer and the unclear words are marked. Sentences with unclear words go to the Fix-it List.' }));
       frag.push(sh.view());
       frag.push(h('div', { class: 'script-bar' },
@@ -1266,14 +922,14 @@ async function renderMine() {
       if (!String(tr.status).startsWith('error')) myPoll(path);
     }
   } else {
-    frag.push(h('h2', { class: 'page-title', text: 'My Materials' }));
-    frag.push(h('p', { class: 'intro', text: 'Bring your own English: podcasts, textbook audio, videos, or any text. Audio gets sentence-by-sentence subtitles made on this computer; text is read aloud. Then shadow it sentence by sentence, or turn it into a dictation. Files stay on your computer.' }));
+    frag.push(h('h2', { class: 'page-title', text: 'Shadowing' }));
+    frag.push(h('p', { class: 'intro', text: 'Pick something to listen to, then say each sentence along with the speaker. Use the IELTS course, or bring your own English: podcasts, textbook audio, videos, or any text. Audio gets sentence-by-sentence subtitles made on this computer; text is read aloud and can become a dictation. Files stay on your computer.' }));
     const file = h('input', { type: 'file', multiple: true, accept: '.mp3,.m4a,.aac,.wav,.flac,.ogg,.opus,.webm,.mp4,.mov,.txt,audio/*,text/plain', style: 'display:none' });
     file.onchange = async () => {
       const files = [...file.files]; if (!files.length) return;
       const fd = new FormData();
       for (const f of files) fd.append('files', f, f.name);
-      fd.append('folder', MY.folder || '');
+      fd.append('folder', myOwnFolder());
       MY.busy = true; renderMine();
       try {
         const j = await api('/api/materials', { method: 'POST', body: fd });
@@ -1294,27 +950,29 @@ async function renderMine() {
     frag.push(h('p', { class: 'hint', text: 'You can also drop files or folders straight into this folder and press Refresh. Move files between folders in Finder.' }));
     if (MY.err) frag.push(h('p', { class: 'err', text: MY.err }));
     const folders = ['', ...MY.folders];
-    if (MY.folder != null && !folders.includes(MY.folder)) MY.folder = null;
+    if (MY.folder != null && MY.folder !== IELTS && !folders.includes(MY.folder)) MY.folder = null;
     const count = f => MY.items.filter(x => f == null || x.folder === f).length;
     frag.push(h('div', { class: 'row wrap mine-bar' },
       h('div', { class: 'chips' },
-        h('button', { class: 'chip' + (MY.folder == null ? ' on' : ''), onclick: () => { MY.folder = null; renderMine(); } }, 'All · ' + count(null)),
+        h('button', { class: 'chip' + (MY.folder === IELTS ? ' on' : ''), onclick: () => { MY.folder = IELTS; renderMine(); } }, IELTS + ' · ' + N),
+        h('button', { class: 'chip' + (MY.folder == null ? ' on' : ''), onclick: () => { MY.folder = null; renderMine(); } }, 'All my materials · ' + count(null)),
         folders.map(f => h('button', { class: 'chip' + (MY.folder === f ? ' on' : ''), onclick: () => { MY.folder = f; renderMine(); } }, (f || 'Not in a folder') + ' · ' + count(f))),
         MY.newFolder != null ? h('form', { class: 'row', onsubmit: async e => {
           e.preventDefault();
           const name = MY.newFolder.trim(); if (!name) return;
-          const full = (MY.folder ? MY.folder + '/' : '') + name;
+          const full = (myOwnFolder() ? myOwnFolder() + '/' : '') + name;
           try { const j = await post('/api/materials/folder', { name: full }); MY.items = j.items; MY.folders = j.folders; MY.newFolder = null; MY.folder = MY.folders.find(f => f.toLowerCase() === full.toLowerCase()) ?? full; renderMine(); } catch (er) { alertBox(er.message); }
-        } }, h('input', { type: 'text', placeholder: 'Folder name' + (MY.folder ? ' (inside “' + MY.folder + '”)' : ''), value: MY.newFolder, oninput: e => { MY.newFolder = e.target.value; } }),
+        } }, h('input', { type: 'text', placeholder: 'Folder name' + (myOwnFolder() ? ' (inside “' + myOwnFolder() + '”)' : ''), value: MY.newFolder, oninput: e => { MY.newFolder = e.target.value; } }),
           h('button', { class: 'btn', type: 'submit' }, 'Create'), h('button', { class: 'btn ghost', type: 'button', onclick: () => { MY.newFolder = null; renderMine(); } }, 'Cancel'))
           : h('button', { class: 'chip ghost', onclick: () => { MY.newFolder = ''; renderMine(); } }, '+ New folder')),
       h('span', { class: 'grow' }),
       h('label', { class: 'small' }, 'Sort by ', seg(['date', 'name', 'progress'], MY.sort, v => { MY.sort = v; renderMine(); }, v => ({ date: 'Date added', name: 'Name', progress: 'Progress' })[v]))));
-    const shown = mineSorted(MY.items.filter(x => MY.folder == null || x.folder === MY.folder));
-    if (!shown.length) frag.push(h('p', { class: 'hint', text: MY.items.length ? 'Nothing in this folder yet.' : 'No materials yet.' }));
+    const shown = mineSorted(MY.folder === IELTS ? ieltsItems() : MY.items.filter(x => MY.folder == null || x.folder === MY.folder));
+    if (MY.folder === IELTS && LESSON_ERR) frag.push(h('p', { class: 'err', text: LESSON_ERR }));
+    else if (!shown.length) frag.push(h('p', { class: 'hint', text: MY.folder === IELTS ? 'The IELTS audio is not downloaded yet.' : MY.items.length ? 'Nothing in this folder yet.' : 'No materials yet. Add audio or a text above.' }));
     else frag.push(h('div', { class: 'section' }, shown.map(it => h('div', { class: 'card mine-row row' },
       h('div', { class: 'grow' }, h('b', { text: it.t }),
-        h('div', { class: 'hint', text: [MY.folder == null && it.folder ? it.folder : '', it.kind === 'text' ? '' : (it.size / 1048576).toFixed(1) + ' MB', ymd(new Date(it.added * 1000)), mineDone(it) ? mineDone(it) + ' sentences shadowed' : ''].filter(Boolean).join(' · ') })),
+        h('div', { class: 'hint', text: [MY.folder == null && it.folder ? it.folder : '', it.ielts || it.kind === 'text' ? '' : (it.size / 1048576).toFixed(1) + ' MB', it.ielts ? '' : ymd(new Date(it.added * 1000)), mineDone(it) ? mineDone(it) + ' sentences shadowed' : ''].filter(Boolean).join(' · ') })),
       mineStatus(it),
       h('button', { class: 'btn', onclick: () => { MY.open = it.f; renderMine(); window.scrollTo({ top: 0 }); } }, 'Practise')))));
     if (MY.items.some(x => x.kind !== 'text' && x.status !== 'done' && !String(x.status).startsWith('error'))) {
@@ -1498,7 +1156,7 @@ function renderChunks() {
               ? h('div', { class: 'q' },
                 h('div', { text: cue }),
                 h('div', { class: 'tpl-frame' }, 'Use this pattern: ', tplFrame(v.tpl)))
-              : h('div', { class: 'q', text: cue }));
+              : h('div', { class: 'q' }, patLine(v), h('div', { text: cue })));
       if (newSay && RV.peek && !RV.shown) card.append(h('p', { class: 'hint new-say-peek', text: 'Phrase: ' + v.en }));
       if (!RV.shown) {
         const row = h('div', { class: 'row' },
@@ -1533,7 +1191,7 @@ function renderChunks() {
             }, ['Say it', 'Done']),
           newSay && !RV.peek ? h('button', { class: 'btn', onclick: () => { RV.peek = true; renderChunks(); } }, 'Show the phrase') : null,
           h('button', { class: 'btn', onclick: () => { RV.shown = true; renderChunks(); playChunkOriginal(v); } }, 'Show the answer'));
-        put(card, h('p', { class: 'hint', text: newSay && v.nf ? 'The cue uses a verb. Say it with a noun phrase instead (you can change the details to your own life), then check the answer.' : newSay ? 'Use this phrase to say something about your own study or life, then check the answer.' : isWord ? 'Read the sentence with the gap and say the whole sentence, then check the answer.' : v.tpl ? 'Read the cue and say the whole sentence with this pattern, then check the answer.' : 'Say the phrase out loud, then check the answer. Saying it helps you remember more than thinking it.' }), row);
+        put(card, h('p', { class: 'hint', text: v.pat ? 'Use the pattern to say what you would say here, then check the answer.' : newSay && v.nf ? 'The cue uses a verb. Say it with a noun phrase instead (you can change the details to your own life), then check the answer.' : newSay ? 'Use this phrase to say something about your own study or life, then check the answer.' : isWord ? 'Read the sentence with the gap and say the whole sentence, then check the answer.' : v.tpl ? 'Read the cue and say the whole sentence with this pattern, then check the answer.' : 'Say the phrase out loud, then check the answer. Saying it helps you remember more than thinking it.' }), row);
         if (RV.busy) card.append(h('p', { class: 'thinking', text: 'Checking…' }));
       } else {
         if (newSay) {
@@ -1572,15 +1230,16 @@ function renderChunks() {
   const items = Object.entries(S.srs).sort((a, b) => b[1].t - a[1].t);
   const list = h('div', { class: 'saved srs-list' });
   for (const [id, v] of items) list.append(h('div', { class: 'saved-item' },
-    h('span', { class: 'en', text: v.en }),
+    h('span', { class: 'en', text: v.pat ? v.frame : v.en }),
     h('span', { class: 'zh' },
+      v.pat ? h('span', { class: 'tag', text: 'Pattern · ' + patSents(rbUnits().find(u => u.id === v.pat)).length + ' situations' }) : null,
       v.cloze ? h('span', { class: 'tag', text: 'Word' }) : null,
       v.cloze && v.mine ? h('span', { class: 'tag', text: 'Mine' }) : null,
       v.tpl ? h('span', { class: 'tag', text: 'Pattern' }) : null,
       v.nf ? nounTag(v.nf.line) : null,
       v.tpl
         ? h('span', { class: 'tpl-line' }, 'Pattern: ', tplFrame(v.tpl), [cueOf(v), srcEn(v.src)].filter(Boolean).length ? ' · ' + [cueOf(v), srcEn(v.src)].filter(Boolean).join(' · ') : '')
-        : [cueOf(v), srcEn(v.src)].filter(Boolean).join(' · '),
+        : v.pat ? srcEn(v.src) : [cueOf(v), srcEn(v.src)].filter(Boolean).join(' · '),
       h('span', { class: 'due', text: '  ' + (v.due <= Date.now() ? 'Due' : 'Review ' + ymd(new Date(v.due))) })),
     h('div', { class: 'tools' }, sayBtn(v.en), hasClip(v) ? clipBtn(v, 'Original', 'btn ghost small') : null, h('button', { class: 'btn ghost icon-btn', title: 'Delete', 'aria-label': 'Delete', onclick: () => { delete S.srs[id]; save(); renderChunks(); } }, ic('x')))));
   if (!items.length) list.append(h('p', { class: 'hint', text: 'No phrases yet.' }));
@@ -2046,7 +1705,6 @@ function renderPron() {
 /* ================= CHAT ================= */
 /* Scenes, prompts, help and the end-of-chat review are in chat.js. */
 const CHAT = { scen: 'topic', lesson: 1, turns: [], view: [], busy: false, summary: null, started: false, err: '', draft: '', task: null, chunks: [] };
-function startChatOn(n) { CHAT.scen = 'topic'; CHAT.lesson = n; resetChat(); setTab('chat'); startChat(); }
 function resetChat() { CHAT.turns = []; CHAT.view = []; CHAT.summary = null; CHAT.started = false; CHAT.busy = false; CHAT.err = ''; CHAT.task = chatTask(CHAT.scen); CHAT.chunks = recentChunks(); }
 async function chatCall(userText) {
   CHAT.busy = true; CHAT.err = ''; renderChat();
@@ -2639,7 +2297,7 @@ async function renderSettings() {
 (async function boot() {
   try {
     const [ls, st] = await Promise.all([api('/api/lessons'), api('/api/status')]);
-    LESSONS = ls.lessons; N = LESSONS.length; STATUS = st;
+    LESSONS = ls.lessons; N = LESSONS.length; STATUS = st; LESSON_ERR = ls.error || '';
     await Promise.all([
       api('/api/state').then(d => { for (const k of ['days', 'lessons', 'srs', 'cards', 'errs', 'pron', 'shadow', 'repairs', 'chatTasks', 'rb', 'words', 'wmeta', 'profile', 'dict', 'redo']) if (d[k]) S[k] = d[k]; Object.assign(S.prefs, d.prefs || {}); stateLoaded = true; })
         .catch(e => alertBox('Could not load your earlier progress (' + e.message + '). This session will not be saved. Press ⌘R to reload.')),
@@ -2647,6 +2305,7 @@ async function renderSettings() {
   } catch (e) { $('#view-today').replaceChildren(h('p', { class: 'err', text: e.message })); return; }
   // 新课程和定位题库先载入完，再画顶栏和「今天」页。
   try { await Promise.all([COURSE_READY, PLACEMENT_READY]); } catch {}
+  if (stateLoaded) patMigrate();
   if (!S.prefs.cur || S.prefs.cur > N) S.prefs.cur = 1;
   CHAT.lesson = S.prefs.cur;
   renderHeader(); updateBadge(); updateWordBadge();

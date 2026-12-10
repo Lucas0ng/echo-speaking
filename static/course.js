@@ -235,9 +235,7 @@ function rbCompleteLesson() {
   rbNorm().unit += 1;
   rbNorm().cur = null;
   rbNorm().log.push({ t: Date.now(), date: today(), unit: unit.id, secs, hits, wpm });
-  for (const s of [...(unit.pattern?.sentences || []), ...(unit.pattern?.swaps || [])]) {
-    if (s?.en) addChunk(s.en, s.cue || '', 'Rebirth ' + unit.id);
-  }
+  addPatternCard(unit);
   const todaySecs = rbNorm().log
     .filter(x => x && x.date === today())
     .reduce((a, x) => a + (Number(x.secs) || 0), 0);
@@ -416,6 +414,42 @@ function rbStageEnd(text) {
 /* ---------- 回忆 ---------- */
 /* Old cards may only hold a Chinese cue; that is never shown. Ask once for an English situation cue and keep it on the card. */
 const RB_CUE_BUSY = new Set();
+/* One review card per lesson pattern, not one per sentence: every review shows the next situation from that lesson,
+   so the learner uses "Can I ...?" in a new setting each time instead of repeating ten near-identical sentences.
+   Card fields: pat (unit id), frame, k (which sentence is current), en and cue of the current sentence. */
+const patSents = unit => [...(unit?.pattern?.sentences || []), ...(unit?.pattern?.swaps || [])].filter(s => s?.en && s?.cue);
+function addPatternCard(unit, from) {
+  if (Object.values(S.srs).some(v => v.pat === unit.id)) return;
+  const s = patSents(unit)[0]; if (!s) return;
+  const id = 'p' + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
+  S.srs[id] = { en: s.en, cue: s.cue, pat: unit.id, frame: unit.pattern.frame || '', k: 0, src: 'Rebirth ' + unit.id,
+    t: from?.t || Date.now(), due: from ? from.due : Date.now(), ivl: from?.ivl || 0, ease: from?.ease || 2.5, reps: from?.reps || 0 };
+  save(); if (typeof updateBadge === 'function') updateBadge();
+}
+/* Called by schedule() after a passed review: move the card on to the lesson's next situation. */
+function patRotate(v) {
+  const list = patSents(rbUnits().find(u => u.id === v.pat));
+  if (!list.length) return;
+  v.k = ((v.k || 0) + 1) % list.length; v.en = list[v.k].en; v.cue = list[v.k].cue;
+}
+/* Older lessons added every sentence as its own card. Merge them into one pattern card per lesson, keeping the schedule
+   of the card reviewed most often. Cards the learner added or fixed by hand are left alone. */
+function patMigrate() {
+  if (!COURSE) return;
+  const byUnit = {};
+  for (const [id, v] of Object.entries(S.srs)) { const m = /^Rebirth (s\d+-u\d+)$/.exec(v.src || ''); if (m && !v.pat) (byUnit[m[1]] ||= []).push([id, v]); }
+  for (const [uid, list] of Object.entries(byUnit)) {
+    const unit = rbUnits().find(u => u.id === uid);
+    if (!unit || !patSents(unit).length) continue;
+    const ours = new Set(patSents(unit).map(s => s.en));
+    const mine = list.filter(([, v]) => ours.has(v.en)); if (!mine.length) continue;
+    const keep = mine.slice().sort((a, b) => (b[1].reps || 0) - (a[1].reps || 0) || a[1].due - b[1].due)[0][1];
+    for (const [id] of mine) delete S.srs[id];
+    addPatternCard(unit, keep);
+  }
+}
+const patLine = v => (v.pat && v.frame ? h('div', { class: 'small muted', text: 'Pattern: ' + v.frame }) : null);
+
 function rbCardCue(card) {
   if (card.cue) return card.cue;
   if (!card.en) return '…';
@@ -441,6 +475,7 @@ function rbRecallPanel() {
   const r = RB.result;
   const kids = [
     rbStepHead('Recall ' + (RB.idx + 1) + ' / ' + RB.cards.length, 'Read the cue, then say the whole sentence'),
+    patLine(card),
     h('p', { class: 'rb-cue', text: rbCardCue(card) }),
   ];
   if (r) {

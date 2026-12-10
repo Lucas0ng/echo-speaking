@@ -26,45 +26,48 @@
     </div>
     <nav class="nav" role="tablist">
       <a href="#today" data-tab="today">Today</a>
-      <a href="#lookup" data-tab="lookup">Look Up</a>
       <a href="#dictation" data-tab="dictation">Dictation</a>
-      <a href="#review" data-tab="review">Review<span class="badge" id="wordBadge" hidden></span></a>
-      <a href="#words" data-tab="words">My Words</a>
+      <a href="#review" data-tab="review">Review<span class="badge" id="reviewBadge" hidden></span></a>
+      <a href="#words" data-tab="words">Words</a>
+      <a href="#mine" data-tab="shadowing">Shadowing</a>
+      <a href="#chat" data-tab="speak">Speak</a>
       <a href="#progress" data-tab="progress">Progress</a>
-      <p class="nav-group">More practice</p>
-      <a href="#patterns" data-tab="patterns">Patterns</a>
-      <a href="#ielts" data-tab="ielts">IELTS Shadowing</a>
-      <a href="#mine" data-tab="mine">My Materials</a>
-      <a href="#chunks" data-tab="chunks">Phrases<span class="badge" id="dueBadge" hidden></span></a>
-      <a href="#errors" data-tab="errors">Fix-it List<span class="badge" id="errBadge" hidden></span></a>
-      <a href="#pron" data-tab="pron">Sounds</a>
-      <a href="#chat" data-tab="chat">AI Chat</a>
-      <a href="#retell" data-tab="retell">4/3/2 Retell</a>
-      <a href="#solo" data-tab="solo">Talk to Yourself</a>
       <p class="nav-group"></p>
-      <a href="#help" data-tab="help">Help</a>
-      <a href="#settings" data-tab="settings">Settings</a>
+      <a href="#patterns" data-tab="drills" class="nav-small">Drills</a>
+      <a href="#settings" data-tab="settings" class="nav-small">Settings</a>
     </nav>
     <p class="foot" id="railFoot"></p>
   </aside>
   <div class="main">
     <button class="page-help" id="pageHelp" aria-label="How this page works" aria-expanded="false">?</button>
+    <nav class="subnav" data-group="review" hidden>
+      <a href="#review" data-tab="review">Words<span class="badge" id="wordBadge" hidden></span></a>
+      <a href="#chunks" data-tab="chunks">Phrases<span class="badge" id="dueBadge" hidden></span></a>
+      <a href="#errors" data-tab="errors">Fix-it<span class="badge" id="errBadge" hidden></span></a>
+    </nav>
+    <nav class="subnav" data-group="speak" hidden>
+      <a href="#chat" data-tab="chat">AI Chat</a>
+      <a href="#retell" data-tab="retell">4/3/2 Retell</a>
+      <a href="#solo" data-tab="solo">Talk to Yourself</a>
+    </nav>
+    <nav class="subnav" data-group="drills" hidden>
+      <a href="#patterns" data-tab="patterns">Patterns</a>
+      <a href="#pron" data-tab="pron">Sounds</a>
+    </nav>
     <main data-view="today" id="view-today"></main>
-    <main data-view="lookup" id="view-lookup" hidden></main>
     <main data-view="dictation" id="view-dictation" hidden></main>
     <main data-view="review" id="view-review" hidden></main>
-    <main data-view="words" id="view-words" hidden></main>
-    <main data-view="patterns" id="view-patterns" hidden></main>
-    <main data-view="ielts" id="view-ielts" hidden></main>
-    <main data-view="mine" id="view-mine" hidden></main>
-    <main data-view="retell" id="view-retell" hidden></main>
-    <main data-view="solo" id="view-solo" hidden></main>
     <main data-view="chunks" id="view-chunks" hidden></main>
     <main data-view="errors" id="view-errors" hidden></main>
-    <main data-view="pron" id="view-pron" hidden></main>
+    <main data-view="words" id="view-lookup" hidden></main>
+    <main data-view="words" id="view-words" hidden></main>
+    <main data-view="mine" id="view-mine" hidden></main>
     <main data-view="chat" id="view-chat" hidden></main>
+    <main data-view="retell" id="view-retell" hidden></main>
+    <main data-view="solo" id="view-solo" hidden></main>
+    <main data-view="patterns" id="view-patterns" hidden></main>
+    <main data-view="pron" id="view-pron" hidden></main>
     <main data-view="progress" id="view-progress" hidden></main>
-    <main data-view="help" id="view-help" hidden></main>
     <main data-view="settings" id="view-settings" hidden></main>
   </div>
 </div>

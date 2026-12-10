@@ -111,7 +111,6 @@ def media_dir() -> Path:
 
 # ---------------------------------------------------------------- lessons
 IE_DIR = "IELTS Speaking Shadowing - IELTSCast"
-BB_DIR = "BBC The English We Speak"
 
 
 def _clean(t: str) -> str:
@@ -128,8 +127,6 @@ def _rows(p: Path) -> list[dict]:
 def build_lessons() -> list[dict]:
     md = media_dir()
     ie = _rows(md / IE_DIR / "manifest.csv")
-    bb_manifest = md / BB_DIR / "manifest.csv"
-    bb = _rows(bb_manifest) if bb_manifest.exists() else []  # the BBC feed is often unreachable from mainland China
     lessons = []
     for r in sorted(ie, key=lambda r: r["date"]):
         t = r["title"]
@@ -142,24 +139,8 @@ def build_lessons() -> list[dict]:
         topic = topic[:1].upper() + topic[1:]
         part = int(m.group(1)) if m else (2 if re.match(r"^(A|An|Someone|Something)\b", topic) else 1)
         lessons.append({"t": topic, "p": part, "w": "pauses" in r["url"], "f": f"{IE_DIR}/{r['filename']}"})
-    skip = ("Beating Speaking Anxiety", "My Song, My Home", "BBC Learning English Pantomime", "IMPORTANT")
-    phrases, seen = [], set()
-    for r in sorted(bb, key=lambda r: r["date"], reverse=True):
-        t = r["title"]
-        if any(t.startswith(s) for s in skip) or t.strip().lower() == "the english we speak":
-            continue
-        if not (md / BB_DIR / r["filename"]).exists():
-            continue
-        p = _clean(re.sub(r"^The English We Speak:?\s*", "", t, flags=re.I).strip("'\" "))
-        p = re.sub(r"- The English We Speak$", "", p).strip(" '-")
-        if not p or p.lower() in seen:
-            continue
-        seen.add(p.lower())
-        phrases.append({"x": p[:1].upper() + p[1:], "b": f"{BB_DIR}/{r['filename']}"})
     for i, l in enumerate(lessons):
         l["n"] = i + 1
-        if i < len(phrases):
-            l.update(phrases[i])
     return lessons
 
 
@@ -167,7 +148,7 @@ try:
     LESSONS = build_lessons()
     LESSON_ERR = ""
 except Exception as e:  # media folder missing
-    LESSONS, LESSON_ERR = [], f"Could not read the lesson audio ({e}). Double-click the download script in the project folder, then quit and reopen Echo. Meanwhile you can shadow your own audio in My Materials."
+    LESSONS, LESSON_ERR = [], f"Could not read the lesson audio ({e}). Double-click the download script in the project folder, then quit and reopen Echo. Meanwhile you can shadow your own audio in Shadowing."
 
 
 def safe_media(rel: str) -> Path:

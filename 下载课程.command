@@ -1,5 +1,5 @@
 #!/bin/zsh
-# 双击下载课程音频和离线词典：音频从 IELTSCast 和 BBC Learning English 的官方播客源下载到你自己的电脑（约 1GB，可中途关掉，下次接着下）。
+# 双击下载课程音频和离线词典：音频从 IELTSCast 的官方播客源下载到你自己的电脑（约 1GB，可中途关掉，下次接着下）。
 cd "$(dirname "$0")"
 if [[ ! -x .venv/bin/python ]]; then
   read -r "?请先双击 start.command 装好环境，再来下载课程。按回车关闭。"; exit 1
@@ -17,4 +17,4 @@ if [[ ! -f data/dict/ecdict.sqlite ]]; then
     echo "词典下载失败（GitHub 在国内有时连不上），不影响练习，下次双击会再试。"
   fi
 fi
-read -r "?下载结束。退出回声再重新打开就能看到课程。按回车关闭。"
+read -r "?下载结束。退出 Echo 再重新打开就能看到课程。按回车关闭。"

@@ -269,7 +269,7 @@ function renderDictation() {
           w?.why ? h('p', { class: 'hint' }, w.why, w.sounds_like ? h('span', { class: 'mono', text: ' (sounds like: ' + w.sounds_like + ')' }) : null) : null,
           w?.error ? h('p', { class: 'err', text: w.error }) : null);
       }),
-      R.rows.some(x => x.tag === 'new') ? h('p', { class: 'hint', text: 'New words went to My Words with this sentence.' }) : null));
+      R.rows.some(x => x.tag === 'new') ? h('p', { class: 'hint', text: 'New words were saved to Words with this sentence.' }) : null));
     const sh = DT.shadow;
     kids.push(h('div', { class: 'card' }, h('h3', { class: 'sub-h', text: 'Now say it once' }),
       h('p', { class: 'hint', text: 'Shadow the sentence: same speed, same stress, the small words too.' }),

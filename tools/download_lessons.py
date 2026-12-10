@@ -1,15 +1,15 @@
-"""从 BBC Learning English 和 IELTSCast 的官方 RSS 下载课程音频。
+"""从 IELTSCast 的官方 RSS 下载雅思跟读音频。
 
 音频仅供个人学习使用，版权归原发布方所有。
 
 用法：
     python3 tools/download_lessons.py
     python3 tools/download_lessons.py --dir ~/Downloads/回声课程音频
-    python3 tools/download_lessons.py --bbc 50 --max-files 2
+    python3 tools/download_lessons.py --max-files 2
     python3 tools/download_lessons.py --dry-run
 
 默认目录取项目根目录 config.json 的 media_dir；没有配置时用
-~/Downloads/回声课程音频。--bbc N 只下载日期最新的 N 集 BBC（0 表示全部）。
+~/Downloads/回声课程音频。
 """
 from __future__ import annotations
 
@@ -28,9 +28,7 @@ CONFIG_PATH = ROOT / "config.json"
 FALLBACK_DIR = "~/Downloads/回声课程音频"
 
 IE_DIR = "IELTS Speaking Shadowing - IELTSCast"
-BB_DIR = "BBC The English We Speak"
 IE_FEED = "https://ieltscast.libsyn.com/rss"
-BB_FEED = "https://podcasts.files.bbci.co.uk/p02pc9zn.rss"
 
 UA = "Mozilla/5.0 (Macintosh) Echo-speaking-practice"
 TIMEOUT = 60
@@ -180,7 +178,7 @@ def _run_source(
     feed_url: str,
     folder_name: str,
     base_dir: Path,
-    bbc_limit: int | None,
+    limit: int | None,
     max_files: int,
     dry_run: bool,
 ) -> tuple[dict | None, bool]:
@@ -206,13 +204,13 @@ def _run_source(
 
     # 只看最新的 N 集；清单里仍然列出全部 item。
     selected = set(range(len(records)))
-    if bbc_limit is not None and bbc_limit > 0 and len(records) > bbc_limit:
+    if limit is not None and limit > 0 and len(records) > limit:
         ranked = sorted(
             range(len(records)),
             key=lambda i: (records[i]["date"] != "undated", records[i]["date"]),
             reverse=True,
         )
-        selected = set(ranked[:bbc_limit])
+        selected = set(ranked[:limit])
 
     for index, record in enumerate(records):
         if _has_file(folder / record["filename"]):
@@ -221,7 +219,7 @@ def _run_source(
             record["status"] = "skipped"
 
     candidates = [record for record in records if record["status"] == "download"]
-    if bbc_limit is None:
+    if limit is None:
         # 回声按日期从早到晚给 IELTSCast 编课号：从最早的一集下起，中途关掉时第 1、2、3 课已经能用
         candidates.sort(key=lambda record: record["date"])
     if max_files > 0:
@@ -258,9 +256,8 @@ def _run_source(
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description="从官方 RSS 下载回声的课程音频")
+    parser = argparse.ArgumentParser(description="从官方 RSS 下载 Echo 的雅思跟读音频")
     parser.add_argument("--dir", help="音频目录（默认读 config.json 的 media_dir）")
-    parser.add_argument("--bbc", type=int, default=150, help="BBC 只下载最新 N 集，0 为全部")
     parser.add_argument("--max-files", type=int, default=0, help="每个源最多新下载 K 个，0 为不限")
     parser.add_argument("--dry-run", action="store_true", help="只取 RSS、写清单，不下载音频")
     args = parser.parse_args()
@@ -272,16 +269,15 @@ def main() -> int:
 
     sources = [
         ("IELTSCast", IE_FEED, IE_DIR, None),
-        ("BBC The English We Speak", BB_FEED, BB_DIR, args.bbc),
     ]
     feed_ok = True
-    for label, feed_url, folder_name, bbc_limit in sources:
+    for label, feed_url, folder_name, limit in sources:
         stats, ok = _run_source(
             label,
             feed_url,
             folder_name,
             base_dir,
-            bbc_limit,
+            limit,
             max(0, args.max_files),
             args.dry_run,
         )
@@ -293,7 +289,7 @@ def main() -> int:
                 f"新下载共 {stats['new_bytes'] / (1024 * 1024):.1f} MB。"
             )
 
-    print("打开回声即可看到课程。")
+    print("打开 Echo 即可在 Shadowing 里看到雅思音频。")
     return 0 if feed_ok else 1
 
 

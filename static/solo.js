@@ -52,11 +52,9 @@ const SOLO_SCENES = [
 ];
 const soloPick = (list, not) => { const pool = list.filter(x => x[0] !== not); return pool[Math.floor(Math.random() * pool.length)] || list[0]; };
 
-/* Chunks to try in Retell your day and in every AI chat scene: today's lesson chunk, then the newest chunk-sized cards from the last 3 days. */
+/* Chunks to try in Retell your day and in every AI chat scene: the newest chunk-sized cards from the last 3 days. */
 function recentChunks(max = 5) {
   const out = [], seen = new Set(), add = (en, zh) => { const k = en.trim().toLowerCase(); if (k && !seen.has(k)) { seen.add(k); out.push({ en: en.trim(), zh: zh || '' }); } };
-  const L = typeof LESSONS !== 'undefined' ? LESSONS[S.prefs.cur - 1] : null;
-  if (L?.x) add(L.x, 'Phrase of the day');
   Object.values(S.srs).filter(v => isSentenceCard(v) && Date.now() - (v.t || 0) < 3 * 864e5)
     .sort((a, b) => b.t - a.t).forEach(v => add(v.en, v.cue || ''));
   return out.slice(0, max);

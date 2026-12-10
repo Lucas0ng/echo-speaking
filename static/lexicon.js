@@ -146,7 +146,7 @@ function renderLookUp() {
   if (LU.q && !LU.view) LU.view = lookupCardView(LU.q, { src: 'lookup' });
   const hist = luHist().filter(w => w !== LU.q.toLowerCase()).slice(0, 16);
   reput(root, 
-    h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: 'Look Up' }),
+    h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: 'Words' }),
       h('p', { class: 'intro', text: 'Every word is explained in simple English. Not clear yet? Tap Simpler.' })),
     h('div', { class: 'row lk-search' }, input, h('button', { class: 'btn primary', onclick: go }, 'Look up')),
     LU.view,
