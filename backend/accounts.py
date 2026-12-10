@@ -5,6 +5,7 @@ container stays minimal. Local desktop mode never touches this database.
 """
 from __future__ import annotations
 
+import contextvars
 import hashlib
 import hmac
 import json
@@ -72,6 +73,13 @@ PLANS: dict[str, dict] = {
 }
 
 PURCHASABLE_SKUS = ("pro_monthly", "credits_10")
+
+# A paid upstream call reserves its quota slot and a worst-case cost before it starts, so concurrent
+# requests cannot all pass the same "used so far" count. The real usage row then replaces the estimate.
+RESERVE_COST_YUAN = {"ai": 0.03, "audio_ai": 0.03, "stt": 0.03, "tts": 0.06}
+RESERVED_PROVIDER = "(reserved)"
+# Per-request list of reservations, set by the HTTP middleware; None outside a request.
+PENDING_USAGE: contextvars.ContextVar[list | None] = contextvars.ContextVar("echo_pending_usage", default=None)
 
 _LOCK = threading.RLock()
 _CON: sqlite3.Connection | None = None
@@ -549,7 +557,33 @@ def check_quota(user_id: str, metric: str) -> dict:
                 else "Add your own API key in Settings for unlimited free practice, or upgrade to Echo Pro."
             )
             raise AppError(402, f"You have used today's allowance ({used}/{limit} {label}). {hint}")
+        pending = PENDING_USAGE.get()
+        if pending is not None:
+            now = int(time.time())
+            est = int(RESERVE_COST_YUAN.get(metric, 0.03) * MICROS_PER_YUAN)
+            cur = con.execute(
+                "INSERT INTO usage_events(user_id, day, month, metric, provider, cost_micros, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (user_id, bj_today(now), bj_month(now), metric, RESERVED_PROVIDER, est, now),
+            )
+            pending.append({"id": cur.lastrowid, "user_id": user_id, "metric": metric, "filled": False})
+            con.commit()
         return {"tier": tier, "used": used, "limit": limit, "max_clip_secs": limits["max_clip_secs"]}
+
+
+def release_unfilled_reservations(pending: list | None) -> None:
+    """Drop reservations whose upstream call never happened (the request failed before spending anything)."""
+    ids = [r["id"] for r in (pending or []) if not r["filled"]]
+    if not ids:
+        return
+    with _LOCK:
+        con = _con()
+        con.executemany(
+            "DELETE FROM usage_events WHERE id = ? AND provider = ?",
+            [(i, RESERVED_PROVIDER) for i in ids],
+        )
+        con.commit()
+    for r in pending or []:
+        r["filled"] = True
 
 
 def record_usage(
@@ -567,15 +601,27 @@ def record_usage(
     day = bj_today(now)
     month = bj_month(now)
     cost_micros = max(0, int(round(float(cost_yuan or 0.0) * MICROS_PER_YUAN)))
+    values = (provider, model, int(in_tokens), int(out_tokens), round(float(secs), 2), int(chars), cost_micros, now)
+    slot = next(
+        (r for r in (PENDING_USAGE.get() or []) if not r["filled"] and r["user_id"] == user_id and r["metric"] == metric),
+        None,
+    )
     with _LOCK:
         con = _con()
-        con.execute(
-            """
-            INSERT INTO usage_events(user_id, day, month, metric, provider, model, in_tokens, out_tokens, secs, chars, cost_micros, created_at)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """,
-            (user_id, day, month, metric, provider, model, int(in_tokens), int(out_tokens), round(float(secs), 2), int(chars), cost_micros, now),
-        )
+        if slot is not None:
+            slot["filled"] = True
+            con.execute(
+                "UPDATE usage_events SET provider = ?, model = ?, in_tokens = ?, out_tokens = ?, secs = ?, chars = ?, cost_micros = ?, created_at = ? WHERE id = ?",
+                (*values, slot["id"]),
+            )
+        else:
+            con.execute(
+                """
+                INSERT INTO usage_events(user_id, day, month, metric, provider, model, in_tokens, out_tokens, secs, chars, cost_micros, created_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (user_id, day, month, metric, *values),
+            )
         # Token-Pay credit deduction: only when the user is paying from credits (not active Pro)
         # and has passed the free daily allowance for this metric.
         if cost_micros > 0:
@@ -761,15 +807,21 @@ def create_redeem_code(sku: str, max_uses: int = 1, note: str = "", code: str | 
     return {"code": c, "sku": sku, "max_uses": max(1, int(max_uses)), "note": note}
 
 
-def redeem_code(user_id: str, code: str) -> dict:
+def redeem_code(user_id: str, code: str, ip: str = "") -> dict:
     c = str(code or "").strip().upper()
     if not c or not _CODE_RE.match(c):
         raise AppError(400, "Enter a valid redeem code.")
     now = int(time.time())
+    rate_keys = (f"u:{user_id}", f"ip:{ip or 'unknown'}")
     with _LOCK:
         con = _con()
+        for k in rate_keys:
+            _check_rate(con, "redeem_fail", k, 10, 3600, "Too many wrong redeem codes. Wait an hour and try again.")
         row = con.execute("SELECT * FROM redeem_codes WHERE code = ?", (c,)).fetchone()
         if not row:
+            for k in rate_keys:
+                _hit_rate(con, "redeem_fail", k)
+            con.commit()
             raise AppError(404, "That redeem code is not valid.")
         if int(row["used_count"]) >= int(row["max_uses"]):
             raise AppError(400, "That redeem code has already been used.")

@@ -267,13 +267,14 @@ class CloudModeTestCase(unittest.TestCase):
             self.assertEqual(seen_providers[-1]["base_url"], "https://api.deepseek.com")
             self.assertTrue(seen_providers[-1]["byok"])
 
-            # Explicit GLM request cannot piggyback on DeepSeek BYOK header to bypass quota
+            # A client-chosen provider is ignored in cloud mode: the call still runs on the user's own DeepSeek key
             r_glm = cb.post(
                 "/api/ai/text",
                 json={"provider": "glm", "messages": [{"role": "user", "content": "try glm"}]},
                 headers=byok_hdr,
             )
-            self.assertIn(r_glm.status_code, (402, 503))
+            self.assertEqual(r_glm.status_code, 200)
+            self.assertEqual(seen_providers[-1]["api_key"], "sk-user-own-key-778899")
 
             # BYOK test endpoint validates DeepSeek key
             r_test = cb.post("/api/byok/test", json={"provider": "deepseek"}, headers=byok_hdr)
@@ -293,6 +294,185 @@ class CloudModeTestCase(unittest.TestCase):
             self.assertNotIn("custom-non-sk-token-998877", scrubbed)
         finally:
             ai_mod.USER_API_KEYS.reset(tok)
+
+    def _run_concurrently(self, n: int, body: dict, fake_chat) -> tuple[list[int], str]:
+        """Create a guest and send n /api/ai/text requests at once; return status codes and the guest's cookie."""
+        import asyncio
+
+        import httpx
+
+        async def go():
+            tr = httpx.ASGITransport(app=app_mod.app, client=("127.0.0.1", 50000))
+            async with httpx.AsyncClient(transport=tr, base_url=self.base_url) as c:
+                g = await c.post("/api/auth/guest")
+                self.assertEqual(g.status_code, 200)
+                codes = await asyncio.gather(*[c.post("/api/ai/text", json=body) for _ in range(n)])
+                return [r.status_code for r in codes], g.json()["user"]["id"]
+
+        with mock.patch("backend.ai.chat_completion", side_effect=fake_chat), mock.patch.dict(os.environ, {"ECHO_GLOBAL_DAILY_YUAN_CAP": "1000"}):
+            return asyncio.run(go())
+
+    def test_concurrent_requests_cannot_pass_daily_quota(self) -> None:
+        import asyncio
+
+        calls = []
+
+        async def slow_chat(p, msgs, want_json, **kwargs):
+            from backend import ai
+
+            calls.append(1)
+            await asyncio.sleep(0.3)
+            ai.log_usage(p, {"prompt_tokens": 100, "completion_tokens": 20})
+            return "ok"
+
+        codes, uid = self._run_concurrently(12, {"prompt": "hello", "json": False}, slow_chat)
+        guest_ai_limit = accounts.PLANS["guest"]["limits"]["ai"]
+        self.assertEqual(codes.count(200), guest_ai_limit)
+        self.assertEqual(codes.count(402), 12 - guest_ai_limit)
+        self.assertEqual(len(calls), guest_ai_limit)
+        q = accounts.quota_snapshot(uid)
+        self.assertEqual(q["used"]["ai"], guest_ai_limit)
+        # Reservations were replaced by the real usage rows
+        with accounts._LOCK:
+            n_reserved = accounts._con().execute(
+                "SELECT COUNT(*) FROM usage_events WHERE user_id = ? AND provider = ?", (uid, accounts.RESERVED_PROVIDER)
+            ).fetchone()[0]
+        self.assertEqual(n_reserved, 0)
+
+    def test_failed_upstream_call_does_not_use_quota(self) -> None:
+        from fastapi import HTTPException
+
+        async def broken_chat(p, msgs, want_json, **kwargs):
+            raise HTTPException(502, "upstream down")
+
+        codes, uid = self._run_concurrently(3, {"prompt": "hello", "json": False}, broken_chat)
+        self.assertEqual(codes, [502, 502, 502])
+        self.assertEqual(accounts.quota_snapshot(uid)["used"]["ai"], 0)
+
+    def test_global_budget_counts_requests_in_flight(self) -> None:
+        import asyncio
+
+        async def slow_chat(p, msgs, want_json, **kwargs):
+            await asyncio.sleep(0.3)
+            return "ok"
+
+        async def go():
+            import httpx
+
+            tr = httpx.ASGITransport(app=app_mod.app, client=("127.0.0.1", 50001))
+            async with httpx.AsyncClient(transport=tr, base_url=self.base_url) as c:
+                await c.post("/api/auth/guest")
+                return [r.status_code for r in await asyncio.gather(*[c.post("/api/ai/text", json={"prompt": "hi", "json": False}) for _ in range(4)])]
+
+        with accounts._LOCK:
+            spent = accounts._con().execute(
+                "SELECT COALESCE(SUM(cost_micros), 0) FROM usage_events WHERE day = ?", (accounts.bj_today(),)
+            ).fetchone()[0]
+        # Room for exactly two reservations above what is already spent today
+        cap = (spent + 2 * int(accounts.RESERVE_COST_YUAN["ai"] * accounts.MICROS_PER_YUAN) - 1) / accounts.MICROS_PER_YUAN
+        with mock.patch("backend.ai.chat_completion", side_effect=slow_chat), mock.patch.dict(os.environ, {"ECHO_GLOBAL_DAILY_YUAN_CAP": str(cap)}):
+            codes = asyncio.run(go())
+        self.assertEqual(codes.count(200), 2)
+        self.assertEqual(codes.count(503), 2)
+
+    def test_ai_text_locks_provider_and_limits_length(self) -> None:
+        from backend import ai
+
+        sent = []
+
+        class FakeClient:
+            async def post(self, url, json=None, headers=None, **kw):
+                import httpx
+
+                sent.append(json)
+                return httpx.Response(200, json={"choices": [{"message": {"content": "ok"}}], "usage": {"prompt_tokens": 10, "completion_tokens": 2}})
+
+        cu = self._new_client()
+        cu.post("/api/auth/guest")
+        with mock.patch("backend.ai.get_http_client", return_value=FakeClient()):
+            r = cu.post("/api/ai/text", json={"provider": "glm", "prompt": "hello", "json": False})
+            self.assertEqual(r.status_code, 200)
+            self.assertEqual(sent[-1]["model"], os.environ.get("ECHO_DEEPSEEK_MODEL", ai.CFG["providers"]["deepseek"]["model"]))
+            self.assertEqual(sent[-1]["max_tokens"], ai.CLOUD_MAX_OUTPUT_TOKENS)
+            n = len(sent)
+            big = cu.post("/api/ai/text", json={"prompt": "word " * 20000, "json": False})
+            self.assertEqual(big.status_code, 413)
+            self.assertEqual(len(sent), n)
+        # The rejected request did not use quota
+        self.assertEqual(cu.get("/api/usage").json()["quota"]["used"]["ai"], 1)
+
+    def test_unpriced_model_still_counts_against_budget(self) -> None:
+        from backend import ai
+
+        cu = self._new_client()
+        uid = cu.post("/api/auth/guest").json()["user"]["id"]
+        tok = ai.CURRENT_USER_ID.set(uid)
+        try:
+            ai.log_usage({"label": "GLM", "model": "some-unpriced-model"}, {"prompt_tokens": 1_000_000, "completion_tokens": 0})
+        finally:
+            ai.CURRENT_USER_ID.reset(tok)
+        cost = accounts.summarize_user_usage(uid)["total"]
+        self.assertGreaterEqual(cost, ai.UNPRICED_FALLBACK[0] - 0.01)
+
+    def test_decode_stops_at_time_limit(self) -> None:
+        import io
+
+        import av
+
+        buf = io.BytesIO()
+        out = av.open(buf, "w", format="ogg")
+        st = out.add_stream("libopus", rate=48000)
+        st.bit_rate = 6000
+        st.layout = "mono"
+        rng = np.random.default_rng(0)
+        for _ in range(120):
+            f = av.AudioFrame.from_ndarray((rng.standard_normal((1, 48000)) * 3000).astype(np.int16), format="s16", layout="mono")
+            f.sample_rate = 48000
+            for pkt in st.encode(f):
+                out.mux(pkt)
+        for pkt in st.encode(None):
+            out.mux(pkt)
+        out.close()
+        raw = buf.getvalue()
+        self.assertEqual(len(audio.decode_audio(raw, max_secs=30)), 30 * audio.SR)
+        self.assertGreater(len(audio.decode_audio(raw)), 119 * audio.SR)
+
+        # Cloud STT refuses audio longer than any plan allows without decoding all of it
+        cu = self._new_client()
+        cu.post("/api/auth/guest")
+        with mock.patch.object(app_mod, "CLOUD_MAX_DECODE_SECS", 70), mock.patch("app.cloud_asr_long", new=mock.AsyncMock(return_value="hi")):
+            r = cu.post("/api/stt", files={"audio": ("rec.ogg", raw, "audio/ogg")})
+        self.assertEqual(r.status_code, 400)
+        self.assertIn("too long", r.json()["error"])
+
+    def test_materials_storage_limits(self) -> None:
+        cu = self._new_client()
+        cu.post("/api/auth/guest")
+        with mock.patch.object(app_mod, "CLOUD_MAX_MATERIAL_FILES", 2), mock.patch.object(app_mod, "CLOUD_MAX_MATERIAL_FOLDERS", 1):
+            for i in range(2):
+                self.assertEqual(cu.post("/api/materials/text", json={"text": f"Hello number {i}"}).status_code, 200)
+            self.assertEqual(cu.post("/api/materials/text", json={"text": "One too many"}).status_code, 400)
+            self.assertEqual(cu.post("/api/materials/folder", json={"name": "A"}).status_code, 200)
+            self.assertEqual(cu.post("/api/materials/folder", json={"name": "B"}).status_code, 400)
+            # A new folder cannot be created through the text endpoint either
+            r = cu.post("/api/materials/text", json={"text": "Hi", "folder": "C"})
+            self.assertEqual(r.status_code, 400)
+        with mock.patch.object(app_mod, "CLOUD_MAX_MATERIAL_BYTES", 100):
+            self.assertEqual(cu.post("/api/materials/text", json={"text": "x" * 200}).status_code, 400)
+
+    def test_security_headers(self) -> None:
+        r = self.client.get("/")
+        self.assertEqual(r.headers["x-frame-options"], "DENY")
+        self.assertEqual(r.headers["x-content-type-options"], "nosniff")
+        self.assertIn("max-age=", r.headers["strict-transport-security"])
+        self.assertIn("microphone=(self)", r.headers["permissions-policy"])
+
+    def test_wrong_redeem_codes_are_rate_limited(self) -> None:
+        cu = self._new_client()
+        cu.post("/api/auth/guest")
+        for i in range(10):
+            self.assertEqual(cu.post("/api/billing/redeem", json={"code": f"WRONG-{i:04d}"}).status_code, 404)
+        self.assertEqual(cu.post("/api/billing/redeem", json={"code": "WRONG-9999"}).status_code, 429)
 
     def test_frontend_scripts_have_no_global_const_or_function_collisions(self) -> None:
         """All classic scripts in static/index.html share global scope; catch duplicate top-level declarations."""

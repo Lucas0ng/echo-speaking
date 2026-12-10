@@ -25,26 +25,39 @@ STOP = 2.0  # s; a silence this long in a monologue counts as getting stuck
 MAX_UPLOAD_BYTES = 50 * 1024 * 1024  # 50 MB guard for recording uploads
 
 
-def decode_audio(src) -> np.ndarray:
-    """Decode any audio (path or bytes) to mono float32 16 kHz using PyAV."""
+def decode_audio(src, max_secs: float | None = None) -> np.ndarray:
+    """Decode any audio (path or bytes) to mono float32 16 kHz using PyAV.
+
+    With max_secs, decoding stops once that much audio is out, so a small file that holds hours of
+    low-bitrate audio cannot exhaust memory. The result is then at most max_secs long.
+    """
     import av
 
+    limit = None if max_secs is None else int(max_secs * SR)
     container = av.open(io.BytesIO(src) if isinstance(src, (bytes, bytearray)) else str(src))
     try:
         if not container.streams.audio:
             raise ValueError("No audio stream found.")
         resampler = av.AudioResampler(format="s16", layout="mono", rate=SR)
         chunks = []
+        total = 0
         for frame in container.decode(audio=0):
             for out in resampler.resample(frame):
                 chunks.append(out.to_ndarray().reshape(-1))
-        for out in resampler.resample(None):
-            chunks.append(out.to_ndarray().reshape(-1))
+                total += len(chunks[-1])
+            if limit is not None and total >= limit:
+                break
+        else:
+            for out in resampler.resample(None):
+                chunks.append(out.to_ndarray().reshape(-1))
     finally:
         container.close()
     if not chunks:
         return np.zeros(0, dtype=np.float32)
-    return np.concatenate(chunks).astype(np.float32) / 32768.0
+    x = np.concatenate(chunks)
+    if limit is not None:
+        x = x[:limit]
+    return x.astype(np.float32) / 32768.0
 
 
 _MEDIA_LOCKS_GUARD = threading.Lock()

@@ -96,6 +96,12 @@ PRICES = {
     "deepseek-v4-pro": (4.5, 0.15, 13.5),
     "qwen3.8-omni-flash": (0.8, 0.1, 2.7),
 }
+# Cloud metering prices a model missing from PRICES at this deliberately high rate, so it still counts
+# against the shared daily budget instead of being free.
+UNPRICED_FALLBACK = (4.0, 1.0, 16.0)
+# Cloud limits on what one server-paid text request may send and receive.
+CLOUD_MAX_PROMPT_CHARS = 40_000
+CLOUD_MAX_OUTPUT_TOKENS = 8192
 DEEPSEEK_ASR_YUAN_PER_HOUR = 0.4
 BAILIAN_TTS_YUAN_PER_10K_CHARS = 1.0
 
@@ -157,6 +163,8 @@ def log_usage(p: dict, usage: dict | None) -> None:
     cached = min(cached, tin)
     model = str(p.get("model") or "")
     price = PRICES.get(model)
+    if price is None and is_cloud_mode():
+        price = UNPRICED_FALLBACK
     cost = None
     if price:
         k = 2 if model.startswith("deepseek") and is_deepseek_peak(now) else 1
@@ -348,6 +356,8 @@ async def chat_completion(
     if stream:
         body["stream"] = True
         body["stream_options"] = {"include_usage": True}
+    if is_cloud_mode() and not p.get("byok"):
+        body["max_tokens"] = CLOUD_MAX_OUTPUT_TOKENS
     headers = {"Authorization": f"Bearer {p['api_key']}", "Content-Type": "application/json"}
     client = get_http_client()
     try:
@@ -412,8 +422,9 @@ async def ai_json_en(messages: list, temperature: float = 0.5, think: bool = Fal
 async def ai_text_cached(body: dict, before_call=None) -> dict:
     with CFG_LOCK:
         default_tp = CFG.get("text_provider", "deepseek")
-    if is_cloud_mode() and byok_key("deepseek") and not body.get("provider"):
-        name = "deepseek"
+    if is_cloud_mode():
+        # The server picks the provider; a client-chosen one could switch to a model the budget does not price.
+        name = "deepseek" if byok_key("deepseek") else default_tp
     else:
         name = str(body.get("provider") or default_tp)
     p = provider(name)
@@ -423,7 +434,9 @@ async def ai_text_cached(body: dict, before_call=None) -> dict:
     else:
         if not isinstance(raw_msgs, list) or not raw_msgs or not all(isinstance(m, dict) for m in raw_msgs):
             raise HTTPException(400, "messages must be a non-empty list of message objects.")
-        msgs = [dict(m) for m in raw_msgs]
+        msgs = [{"role": str(m.get("role") or "user"), "content": m.get("content")} for m in raw_msgs]
+    if is_cloud_mode() and len(json.dumps(msgs, ensure_ascii=False)) > CLOUD_MAX_PROMPT_CHARS:
+        raise HTTPException(413, "This request is too long for the AI. Shorten the text and try again.")
     want_json = bool(body.get("json"))
     note = EN_RULE + ("\nReply with one valid JSON value only, no markdown fences, no extra text." if want_json else "")
     if msgs and msgs[0].get("role") == "system":

@@ -168,6 +168,11 @@ CLOUD_STT_KINDS = {"course", "chat", "review", "chunk", "words"}
 TIMED_STT_KINDS = {"talk", "baseline", "r432", "solo", "shadow", "pron"}
 CLOUD_MAX_UPLOAD_BYTES = 15 * 1024 * 1024  # 15 MB audio cap in cloud mode
 CLOUD_MAX_TXT_BYTES = 200 * 1024  # 200 KB per uploaded .txt file in cloud mode
+CLOUD_MAX_DECODE_SECS = 250  # longest plan clip is 240 s; decoding stops past this
+CLOUD_MAX_AUDIO_PROMPT_CHARS = 8000
+CLOUD_MAX_MATERIAL_FILES = 100
+CLOUD_MAX_MATERIAL_BYTES = 5 * 1024 * 1024
+CLOUD_MAX_MATERIAL_FOLDERS = 30
 
 MORNING_LABEL = "local.lucas.echo.morning"
 MORNING_PLIST = Path.home() / "Library" / "LaunchAgents" / (MORNING_LABEL + ".plist")
@@ -272,17 +277,27 @@ async def security_and_headers(request: Request, call_next):
     blocked = verify_local_request(request)
     if blocked is not None:
         return blocked
+    cloud = is_cloud_mode()
     uid_tok = None
     keys_tok = None
+    pending_tok = None
+    pending: list = []
     metric_tok = CURRENT_USAGE_METRIC.set("ai")
-    if is_cloud_mode():
+    if cloud:
         user = _current_user(request)
         uid_tok = CURRENT_USER_ID.set(user["id"] if user else None)
         keys_tok = USER_API_KEYS.set(_extract_byok_headers(request))
+        pending_tok = accounts.PENDING_USAGE.set(pending)
+    failed = True
     try:
         resp = await call_next(request)
+        failed = resp.status_code >= 400
     finally:
+        if failed:
+            accounts.release_unfilled_reservations(pending)
         CURRENT_USAGE_METRIC.reset(metric_tok)
+        if pending_tok is not None:
+            accounts.PENDING_USAGE.reset(pending_tok)
         if keys_tok is not None:
             USER_API_KEYS.reset(keys_tok)
         if uid_tok is not None:
@@ -292,6 +307,14 @@ async def security_and_headers(request: Request, call_next):
         resp.headers["Cache-Control"] = "private, no-store"
     elif not path.startswith("/api/media"):
         resp.headers["Cache-Control"] = "no-cache"
+    if cloud:
+        resp.headers["X-Content-Type-Options"] = "nosniff"
+        resp.headers["X-Frame-Options"] = "DENY"
+        resp.headers["Content-Security-Policy"] = "frame-ancestors 'none'"
+        resp.headers["Referrer-Policy"] = "same-origin"
+        resp.headers["Permissions-Policy"] = "microphone=(self), camera=(), geolocation=()"
+        if is_https_request(request):
+            resp.headers["Strict-Transport-Security"] = "max-age=31536000"
     return resp
 
 
@@ -414,7 +437,7 @@ async def api_billing_redeem(req: Request):
         raise HTTPException(404, "Redeem codes are only enabled in cloud mode.")
     uid = _require_uid(req)
     body = await read_json_object(req)
-    return accounts.redeem_code(uid, str(body.get("code") or ""))
+    return accounts.redeem_code(uid, str(body.get("code") or ""), ip=client_ip(req))
 
 
 @app.get("/api/billing/orders")
@@ -546,6 +569,23 @@ def api_transcribe_all():
 
 
 # ---------------------------------------------------------------- learner's own materials
+def _cloud_materials_target(uid: str, folder: str, new_files: int, new_bytes: int) -> Path:
+    """The folder to write into for a cloud user, refused when it would pass the per-user storage limits."""
+    d = my_subdir(folder, user_id=uid)
+    base = my_dir(user_id=uid)
+    if not d.exists():
+        if len(str(folder or "")) > 80:
+            raise HTTPException(400, "That folder name is too long.")
+        if len(my_folders(user_id=uid)) >= CLOUD_MAX_MATERIAL_FOLDERS:
+            raise HTTPException(400, f"You have reached the limit of {CLOUD_MAX_MATERIAL_FOLDERS} folders. Save into an existing folder instead.")
+    files = [f for f in base.rglob("*") if f.is_file()] if base.is_dir() else []
+    if len(files) + new_files > CLOUD_MAX_MATERIAL_FILES:
+        raise HTTPException(400, f"You have reached the limit of {CLOUD_MAX_MATERIAL_FILES} saved texts in the web version.")
+    if sum(f.stat().st_size for f in files) + new_bytes > CLOUD_MAX_MATERIAL_BYTES:
+        raise HTTPException(400, f"Your saved texts have reached the {CLOUD_MAX_MATERIAL_BYTES // (1024 * 1024)} MB limit of the web version.")
+    return d
+
+
 @app.get("/api/materials")
 def api_materials(req: Request):
     uid = _require_uid(req)
@@ -572,11 +612,11 @@ async def api_materials_add(req: Request, files: list[UploadFile] = File(...), f
                 400,
                 "Cloud Echo supports .txt files here (paste text or upload .txt). Local audio transcription is available in the desktop app.",
             )
-        d = my_subdir(folder, user_id=uid)
+        raws = [await _read_upload_limited(f, max_bytes=CLOUD_MAX_TXT_BYTES) for f in files]
+        d = _cloud_materials_target(uid, folder, len(raws), sum(len(r) for r in raws))
         d.mkdir(parents=True, exist_ok=True)
         added = []
-        for f in files:
-            raw = await _read_upload_limited(f, max_bytes=CLOUD_MAX_TXT_BYTES)
+        for f, raw in zip(files, raws):
             dest = free_name(d, f.filename or "text.txt")
             await run_blocking(lambda dest=dest, raw=raw: atomic_write_bytes(dest, raw))
             added.append(f"{MY_DIR}/{dest.relative_to(my_dir(user_id=uid)).as_posix()}")
@@ -621,7 +661,8 @@ async def api_materials_text(req: Request):
     if len(text) > 50000:
         raise HTTPException(400, "That text is too long. Paste at most 50,000 characters at a time.")
     title = str(body.get("title") or "").strip() or " ".join(re.findall(r"[A-Za-z']+", text)[:6]) or "text"
-    d = my_subdir(str(body.get("folder") or ""), user_id=uid)
+    folder = str(body.get("folder") or "")
+    d = _cloud_materials_target(uid, folder, 1, len(text.encode("utf-8"))) if uid else my_subdir(folder)
     d.mkdir(parents=True, exist_ok=True)
     dest = free_name(d, title[:60] + ".txt")
     await run_blocking(lambda: atomic_write_text(dest, text))
@@ -644,7 +685,8 @@ async def api_materials_folder(req: Request):
     name = str(body.get("name") or "").strip()
     if not name:
         raise HTTPException(400, "Give the folder a name.")
-    my_subdir(name, user_id=uid).mkdir(parents=True, exist_ok=True)
+    d = _cloud_materials_target(uid, name, 0, 0) if uid else my_subdir(name)
+    d.mkdir(parents=True, exist_ok=True)
     return api_materials(req)
 
 
@@ -678,9 +720,10 @@ async def api_stt(
     if not cloud_mode:
         mark_active()
     raw = await _read_upload_limited(audio)
+    decode_cap = CLOUD_MAX_DECODE_SECS if cloud_mode else None
     try:
         samples, speech_s, onset = await run_blocking(
-            lambda: (lambda s: (s, speech_seconds(s), speech_onset(s)))(decode_audio(raw))
+            lambda: (lambda s: (s, speech_seconds(s), speech_onset(s)))(decode_audio(raw, max_secs=decode_cap))
         )
     except Exception:
         raise HTTPException(400, "Could not decode this recording. Record it again.")
@@ -805,9 +848,7 @@ async def api_pitch(req: Request, audio: UploadFile = File(...)):
     _require_uid(req)
     raw = await _read_upload_limited(audio)
     try:
-        samples = await run_blocking(lambda: decode_audio(raw))
-        if is_cloud_mode() and len(samples) > SR * 60:
-            samples = samples[: SR * 60]
+        samples = await run_blocking(lambda: decode_audio(raw, max_secs=60 if is_cloud_mode() else None))
         f0 = await run_blocking(lambda: pitch_track(samples))
     except Exception:
         raise HTTPException(400, "Could not decode this recording. Record it again.")
@@ -856,8 +897,7 @@ async def api_ai_text(req: Request):
     if not is_cloud_mode():
         mark_active()
     body = await read_json_object(req)
-    req_prov = str(body.get("provider") or "").strip().lower()
-    if uid and byok_key("deepseek") and (not req_prov or req_prov == "deepseek"):
+    if uid and byok_key("deepseek"):
         before = lambda: accounts.check_byok_rate(uid, client_ip(req))
     elif uid:
         before = lambda: accounts.check_quota(uid, "ai")
@@ -869,6 +909,8 @@ async def api_ai_text(req: Request):
 @app.post("/api/ai/audio")
 async def api_ai_audio(req: Request, audio: UploadFile = File(...), prompt: str = Form(...), want_json: int = Form(1)):
     uid = _require_uid(req)
+    if is_cloud_mode() and len(prompt) > CLOUD_MAX_AUDIO_PROMPT_CHARS:
+        raise HTTPException(413, "This request is too long for the AI. Shorten it and try again.")
     if uid:
         if byok_key("bailian"):
             accounts.check_byok_rate(uid, client_ip(req))
@@ -880,10 +922,7 @@ async def api_ai_audio(req: Request, audio: UploadFile = File(...), prompt: str 
     raw = await _read_upload_limited(audio)
 
     def prep_b64() -> str:
-        samples = decode_audio(raw)
-        max_len = SR * (90 if is_cloud_mode() else 240)
-        if len(samples) > max_len:
-            samples = samples[:max_len]
+        samples = decode_audio(raw, max_secs=90 if is_cloud_mode() else 240)
         return base64.b64encode(wav_bytes(samples)).decode()
 
     try:
