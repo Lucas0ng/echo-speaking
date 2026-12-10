@@ -304,7 +304,7 @@ function byokCardView(onAfterChange, { compact = false } = {}) {
   });
 
   return h('div', { class: compact ? 'redeem-box' : 'prov' },
-    h(compact ? 'h4' : 'h3', { class: compact ? 'sub-h' : '', text: compact ? 'Or keep practising free with your own DeepSeek API key' : 'Use your own API keys (free, no daily limits)' }),
+    h(compact ? 'h4' : 'h3', { class: compact ? 'sub-h' : '', text: compact ? 'Keep practising free with your own DeepSeek API key' : 'Use your own API keys (free, no daily limits)' }),
     h('p', { class: 'hint', text: 'Keys stay only in this browser (cleared when you sign out) and are forwarded over HTTPS to the official DeepSeek / Bailian APIs. Echo never stores your keys on the server.' }),
     ...rows);
 }
