@@ -154,7 +154,7 @@ function renderWordReview() {
   const root = $('#view-review');
   const day = S.wmeta.day?.date === today() ? S.wmeta.day : null;
   const due = wordsDue();
-  const kids = [h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: 'Words' }),
+  const kids = [h('header', { class: 'lesson-head' }, h('h2', { class: 'lesson-title', text: 'Word review' }),
     h('p', { class: 'intro', text: 'Five new words a day, then the words that are due. Answer first, then see the card.' }))];
   if (!S.profile) kids.push(h('p', { class: 'notice' }, 'Set your levels first, so the new words fit you. ', h('a', { href: '#today', onclick: e => { e.preventDefault(); setTab('today'); } }, 'Go to Start')));
   if (!RW.mode) {
