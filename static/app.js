@@ -2294,6 +2294,20 @@ async function renderProgress() {
 }
 
 /* ================= SETTINGS ================= */
+const WEB_URL = 'https://echo.lucasai.cn';
+const DESKTOP_URL = 'https://github.com/Lucas0ng/echo-speaking';
+function versionsCard(isCloud) {
+  const link = (label, url) => h('a', { href: url, target: '_blank', rel: 'noopener' }, label);
+  return h('div', { class: 'prov' },
+    h('h3', { text: 'Web or desktop' }),
+    h('p', { class: 'hint', text: 'Echo comes in two versions with the same lessons, dictation, review, chat and progress. You are using the ' + (isCloud ? 'web' : 'desktop') + ' version.' }),
+    h('p', {}, h('b', { text: 'Web: ' }), 'open it in a browser on a computer or a phone, nothing to install. Your progress is saved on the Echo server, so you can sign in on another device. AI uses the server\'s keys with a daily limit, or your own key with no limit. Speech checks run online, so speed and pauses are estimates.'),
+    h('p', {}, h('b', { text: 'Desktop: ' }), 'runs on your own Mac or Windows computer, and your data stays there. You use your own API key, with no daily limit. Only the desktop version has the IELTS shadowing audio, lessons from your own audio and video files, speech checks on your computer with exact speed and pauses, and opening Echo every morning at 8:00.'),
+    isCloud
+      ? h('p', {}, 'Get the desktop version for free: ', link('github.com/Lucas0ng/echo-speaking', DESKTOP_URL), '. The install steps on that page are in Chinese.')
+      : h('p', {}, 'Open the web version: ', link('echo.lucasai.cn', WEB_URL)));
+}
+
 async function renderSettings() {
   const root = $('#view-settings'); if (root.hidden) return;
   try { STATUS = await api('/api/status'); } catch (e) { root.replaceChildren(h('p', { class: 'err', text: e.message })); return; }
@@ -2397,6 +2411,7 @@ async function renderSettings() {
       ? 'For a more natural system voice: open System Settings > Accessibility > Spoken Content > System Voice > Manage Voices, download an English voice such as Ava (Premium) or Zoe (Premium), then choose it here.'
       : 'For more system voices on Windows: open Settings > Time & language > Speech and add English voices, or turn on Bailian voice above.' }),
     ttsMsg));
+  frag.push(versionsCard(false));
   root.replaceChildren(...frag);
 }
 

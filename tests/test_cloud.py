@@ -19,7 +19,7 @@ import numpy as np
 _TMP_ROOT = tempfile.TemporaryDirectory(prefix="echo-cloud-test-")
 _TMP_PATH = Path(_TMP_ROOT.name)
 os.environ["ECHO_CLOUD"] = "1"
-os.environ["ECHO_ALLOWED_HOSTS"] = "echo.ch12d.ccwu.cc"
+os.environ["ECHO_ALLOWED_HOSTS"] = "echo.lucasai.cn"
 os.environ["ECHO_DATA_DIR"] = str(_TMP_PATH / "data")
 os.environ["ECHO_CONFIG_PATH"] = str(_TMP_PATH / "config.json")
 os.environ["ECHO_DEEPSEEK_API_KEY"] = "sk-cloud-secret-9999"
@@ -53,7 +53,7 @@ def _make_speech_wav(secs: float = 12.0, amp: float = 0.25) -> bytes:
 class CloudModeTestCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.base_url = "https://echo.ch12d.ccwu.cc"
+        cls.base_url = "https://echo.lucasai.cn"
         cls.client_cm = TestClient(app_mod.app, base_url=cls.base_url)
         cls.client = cls.client_cm.__enter__()
 

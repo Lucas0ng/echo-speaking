@@ -467,5 +467,8 @@ async function renderCloudSettings(root, status) {
         h('span', { class: 'hint', text: m.calls + (m.calls === 1 ? ' call' : ' calls') + (m.in || m.out ? ' · ' + tok(m.in) + ' in / ' + tok(m.out) + ' out' : '') })))));
   }
 
+  // 7. Web vs desktop
+  frag.push(versionsCard(true));
+
   root.replaceChildren(...frag);
 }

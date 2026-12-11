@@ -1,0 +1,29 @@
+# Echo 网页版的 Caddy 站点，服务器上放在 /etc/caddy/echo.caddy。
+# 这台服务器和机位（jiwei）共用：443 由 HAProxy 按域名（SNI）分流，经 PROXY 协议转进 127.0.0.1:8443。
+# /etc/caddy/Caddyfile 归机位，它每次发布都会整份覆盖；Caddy 实际读的是 /etc/caddy/main.caddy，
+# 里面依次 import Caddyfile 和本文件（systemd 覆盖配置在 /etc/systemd/system/caddy.service.d/echo.conf）。
+
+https://echo.lucasai.cn:8443 {
+	bind 127.0.0.1
+	request_body {
+		max_size 20MB
+	}
+	# /api 有流式返回，压缩会攒包，只压缩静态文件
+	@static not path /api/*
+	encode @static zstd gzip
+	reverse_proxy 127.0.0.1:8765
+}
+
+http://echo.lucasai.cn {
+	redir https://echo.lucasai.cn{uri} permanent
+}
+
+# 旧地址（免费域名）只做跳转
+https://echo.ch12d.ccwu.cc:8443 {
+	bind 127.0.0.1
+	redir https://echo.lucasai.cn{uri} permanent
+}
+
+http://echo.ch12d.ccwu.cc {
+	redir https://echo.lucasai.cn{uri} permanent
+}
